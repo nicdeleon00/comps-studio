@@ -1,0 +1,330 @@
+import { useState, useRef } from 'react'
+import {
+  ArrowUpRight,
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  Flame,
+  Activity,
+  Sparkles,
+  Library,
+  Tags,
+  Search,
+  Check,
+} from 'lucide-react'
+import { cents, money, movement, quote, title, windowed } from './model.ts'
+import type { Product, Category } from './model.ts'
+import { useApp, Delta, Chart, Photo, Tile, Row, Watch, Meta, Segments } from './ui.tsx'
+
+function Spotlight() {
+  const { board, products, open, date } = useApp()
+  const [page, setPage] = useState(0)
+  const p = products.get(board.spotlight[page])!
+  const points = board.history[p.id]?.[p.variants[0][0]] || []
+  const touch = useRef(0)
+  return (
+    <section
+      className={'hero slide' + page}
+      onTouchStart={(e) => (touch.current = e.touches[0].clientX)}
+      onTouchEnd={(e) => {
+        const d = touch.current - e.changedTouches[0].clientX
+        if (Math.abs(d) > 60) setPage((page + Math.sign(d) + 4) % 4)
+      }}
+    >
+      <div className="scene" />
+      <div className="heroCopy" key={p.id}>
+        <span className="kicker">
+          <Sparkles size={15} fill="currentColor" />
+          Card spotlight
+        </span>
+        <h1>{title(p)}</h1>
+        <Meta p={p} />
+        <div className="heroValue">
+          {money(quote(p))}
+          {points.at(-1)?.[0] === new Date(date).toISOString().slice(0, 10) && (
+            <Delta value={movement(windowed(points, 7))} days={7} />
+          )}
+        </div>
+        <div className="actions">
+          <button className="primary" onClick={() => open(p)}>
+            View card <ArrowUpRight size={18} />
+          </button>
+          <Watch p={p} />
+        </div>
+      </div>
+      <button className="heroCard" key={'a' + p.id} onClick={() => open(p)}>
+        <Photo p={p} big />
+      </button>
+      <div className="dots">
+        {board.spotlight.map((id, i) => (
+          <button
+            title={'Spotlight ' + (i + 1)}
+            aria-pressed={page === i}
+            onClick={() => setPage(i)}
+            key={id}
+          />
+        ))}
+      </div>
+    </section>
+  )
+}
+export function Movers({ full = false }: { full?: boolean }) {
+  const { board, products, panel, date } = useApp()
+  const [days, set] = useState('30')
+  return (
+    <section className={'movers ' + (full ? 'full' : '')}>
+      <div className="sectionHead">
+        <h2>
+          <Activity />
+          Market movers
+        </h2>
+        <Segments
+          items={[
+            ['7', '7D'],
+            ['30', '30D'],
+          ]}
+          set={set}
+          value={days}
+        />
+      </div>
+      {board.movers.slice(0, full ? 12 : 4).map((id) => {
+        const p = products.get(id)!,
+          history = board.history[id]?.[p.variants[0][0]] || []
+        const line =
+          history.at(-1)?.[0] === new Date(date).toISOString().slice(0, 10)
+            ? windowed(history, Number(days))
+            : []
+        return (
+          <Row key={id} p={p} sub={p.set}>
+            <Chart data={line} tiny />
+            <div className="numeric">
+              <b>{money(quote(p))}</b>
+              <Delta value={movement(line)} />
+            </div>
+          </Row>
+        )
+      })}
+      {!full && (
+        <button className="more" onClick={() => panel('movers')}>
+          View all movers <ArrowRight size={15} />
+        </button>
+      )}
+      {full && (
+        <p className="hint">
+          Selected movements in English cards. Charts include earlier data sources before the Open TCG switch
+          on December 18, 2026.
+        </p>
+      )}
+    </section>
+  )
+}
+export function Deals({ full = false }: { full?: boolean }) {
+  const { products, deals, panel, open } = useApp()
+  return (
+    <section className="block">
+      <div className="sectionHead">
+        <h2>
+          <Tags />
+          Below market
+        </h2>
+        {!full && (
+          <button className="link" onClick={() => panel('deals')}>
+            See all <ArrowRight size={16} />
+          </button>
+        )}
+      </div>
+      {full && <p>Low asking prices in the feed. Check condition and availability before buying.</p>}
+      <div className={full ? '' : 'dealGrid'}>
+        {deals
+          .filter((d) => d.kind === 'ask')
+          .slice(0, full ? 60 : 6)
+          .map((d) => {
+            const p = products.get(Number(d.card.id.split(':')[1]))
+            return (
+              p && (
+                <Row
+                  key={d.card.id + d.variant}
+                  p={p}
+                  sub={p.set + ' · ' + d.variantLabel}
+                  onClick={() => open(p, d.variant)}
+                >
+                  <div className="numeric">
+                    <b>{money(cents(d.price))}</b>
+                    <span className="up">{Math.round(d.discount * 100)}% below</span>
+                  </div>
+                </Row>
+              )
+            )
+          })}
+      </div>
+    </section>
+  )
+}
+export function Discover() {
+  const { board, products, go } = useApp()
+  const [type, setType] = useState<Category>('en')
+  const rail = useRef<HTMLDivElement>(null)
+  function scroll(direction: number) {
+    const el = rail.current!
+    if (direction > 0 && el.scrollLeft + el.clientWidth >= el.scrollWidth - 2) el.scrollTo({ left: 0 })
+    else if (direction < 0 && el.scrollLeft < 2) el.scrollTo({ left: el.scrollWidth })
+    else el.scrollBy({ left: direction * el.clientWidth })
+  }
+  return (
+    <div className="discover">
+      <div className="lead">
+        <Spotlight />
+        <Movers />
+      </div>
+      <section className="chase block">
+        <div className="sectionHead">
+          <h2>
+            <Flame />
+            Chase cards
+          </h2>
+          <Segments<Category>
+            items={[
+              ['en', 'English'],
+              ['ja', 'Japanese'],
+              ['sealed', 'Sealed'],
+            ]}
+            value={type}
+            set={(v) => {
+              setType(v)
+              rail.current!.scrollLeft = 0
+            }}
+          />
+          <div className="pager">
+            <button className="icon" title="Previous cards" onClick={() => scroll(-1)}>
+              <ChevronLeft />
+            </button>
+            <button className="icon" title="Next cards" onClick={() => scroll(1)}>
+              <ChevronRight />
+            </button>
+          </div>
+        </div>
+        <div className="rail" ref={rail}>
+          {board[type].map((id) => (
+            <Tile key={id} p={products.get(id)!} />
+          ))}
+        </div>
+      </section>
+      <Deals />
+      <div className="sectionHead block">
+        <h2>
+          <Library />
+          Set library
+        </h2>
+        <button className="link" onClick={() => go('sets')}>
+          All sets <ArrowRight size={16} />
+        </button>
+      </div>
+      <div className="setGrid">
+        {board.sets.slice(0, 3).map((id) => (
+          <SetButton key={id} top={products.get(id)!} />
+        ))}
+      </div>
+    </div>
+  )
+}
+function SetButton({ top }: { top: Product }) {
+  const { sets, book, go } = useApp(),
+    cards = sets.get(top.setID)!.filter((p) => p.type !== 'sealed')
+  const owned = new Set(book.lots.map((l) => l.product))
+  const n = cards.filter((c) => owned.has(c.id)).length
+  return (
+    <button className="set" onClick={() => go('sets/' + top.setID)}>
+      <Photo p={top} />
+      <div className="grow">
+        <span className="meta">
+          {top.type === 'ja' ? 'JP' : 'EN'} · {top.year} · {top.code}
+        </span>
+        <h3>{top.set}</h3>
+        <progress value={n} max={cards.length} />
+        <span className="meta">
+          {n} / {cards.length} collected
+        </span>
+      </div>
+    </button>
+  )
+}
+export function Sets({ id }: { id?: string }) {
+  const { sets, products, board, book, go } = useApp()
+  const [q, setQ] = useState(''),
+    [filter, set] = useState('all')
+  const list = sets.get(id || '')
+  if (list) {
+    const owned = new Set(book.lots.map((l) => l.product))
+    const cards = list.filter((p) => p.type !== 'sealed')
+    const missing = cards.filter((p) => !owned.has(p.id))
+    const cost = missing.reduce((a, p) => a + (quote(p) ?? 0), 0)
+    return (
+      <>
+        <button className="link" onClick={() => go('sets')}>
+          <ChevronLeft size={16} />
+          All sets
+        </button>
+        <h1>{list[0].set}</h1>
+        <p>
+          {cards.length - missing.length} of {cards.length} cards owned · {money(cost)} for priced missing
+          cards, one of each
+        </p>
+        <Segments
+          items={[
+            ['all', 'All cards'],
+            ['need', 'Missing'],
+            ['have', 'Owned'],
+            ['box', 'Sealed'],
+          ]}
+          set={set}
+          value={filter}
+        />
+        <div className="grid block">
+          {(filter === 'box'
+            ? list.filter((p) => p.type === 'sealed')
+            : filter === 'need'
+              ? missing
+              : filter === 'have'
+                ? cards.filter((p) => owned.has(p.id))
+                : cards
+          ).map((p) => (
+            <div key={p.id} className="slot">
+              <Tile p={p} />
+              {owned.has(p.id) && (
+                <span className="owned">
+                  <Check size={15} />
+                </span>
+              )}
+            </div>
+          ))}
+        </div>
+      </>
+    )
+  }
+  const tops = new Map(board.sets.map((id) => [products.get(id)!.setID, products.get(id)!]))
+  for (const [sid, group] of sets)
+    if (!tops.has(sid)) {
+      const sorted = group
+        .filter((p) => p.type !== 'sealed')
+        .sort((a, b) => (quote(b) || 0) - (quote(a) || 0))
+      if (sorted.length) tops.set(sid, sorted[0])
+    }
+  const results = [...tops.values()].filter((t) =>
+    (t.set + ' ' + t.code + ' ' + t.year).toLowerCase().includes(q.toLowerCase()),
+  )
+  return (
+    <>
+      <h1>Set library</h1>
+      <div className="field">
+        <Search />
+        <input placeholder="Set, year or code" value={q} onChange={(e) => setQ(e.target.value)} />
+      </div>
+      <p>{results.length} sets · Track one copy of each card</p>
+      <div className="setGrid">
+        {results.map((t) => (
+          <SetButton top={t} key={t.setID} />
+        ))}
+      </div>
+    </>
+  )
+}

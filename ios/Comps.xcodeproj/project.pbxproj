@@ -1,0 +1,80 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXFileReference section */
+		000000000000000000BAD000 /* Comps/Assets.xcassets */ = { isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "Comps/Assets.xcassets"; sourceTree = "<group>"; };
+		000000000000000000BAD002 /* Comps/PrivacyInfo.xcprivacy */ = { isa = PBXFileReference; lastKnownFileType = text.xml; path = "Comps/PrivacyInfo.xcprivacy"; sourceTree = "<group>"; };
+		000000000000000000BAD004 /* ../public/feed */ = { isa = PBXFileReference; lastKnownFileType = folder; path = "../public/feed"; sourceTree = "<group>"; };
+		000000000000000000BAD006 /* ../public/art */ = { isa = PBXFileReference; lastKnownFileType = folder; path = "../public/art"; sourceTree = "<group>"; };
+		000000000000000000BAD008 /* ../public/sunset.png */ = { isa = PBXFileReference; lastKnownFileType = image.png; path = "../public/sunset.png"; sourceTree = "<group>"; };
+		000000000000000000BAD00A /* Comps/Catalog.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Comps/Catalog.swift"; sourceTree = "<group>"; };
+		000000000000000000BAD00C /* Comps/CompsApp.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Comps/CompsApp.swift"; sourceTree = "<group>"; };
+		000000000000000000BAD00E /* Comps/Detail.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Comps/Detail.swift"; sourceTree = "<group>"; };
+		000000000000000000BAD010 /* Comps/Discover.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Comps/Discover.swift"; sourceTree = "<group>"; };
+		000000000000000000BAD012 /* Comps/Holdings.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Comps/Holdings.swift"; sourceTree = "<group>"; };
+		000000000000000000BAD014 /* Comps/Library.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Comps/Library.swift"; sourceTree = "<group>"; };
+		000000000000000000BAD016 /* Comps/Scanner.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Comps/Scanner.swift"; sourceTree = "<group>"; };
+		000000000000000000BAD018 /* Comps/Settings.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Comps/Settings.swift"; sourceTree = "<group>"; };
+		000000000000000000BAD01A /* plist */ = { isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Comps/Info.plist; sourceTree = "<group>"; };
+		000000000000000000BAD01B /* app */ = { isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Comps.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXBuildFile section */
+		000000000000000000BAD001 /* buildComps/Assets.xcassets */ = { isa = PBXBuildFile; fileRef = 000000000000000000BAD000; };
+		000000000000000000BAD003 /* buildComps/PrivacyInfo.xcprivacy */ = { isa = PBXBuildFile; fileRef = 000000000000000000BAD002; };
+		000000000000000000BAD005 /* build../public/feed */ = { isa = PBXBuildFile; fileRef = 000000000000000000BAD004; };
+		000000000000000000BAD007 /* build../public/art */ = { isa = PBXBuildFile; fileRef = 000000000000000000BAD006; };
+		000000000000000000BAD009 /* build../public/sunset.png */ = { isa = PBXBuildFile; fileRef = 000000000000000000BAD008; };
+		000000000000000000BAD00B /* buildComps/Catalog.swift */ = { isa = PBXBuildFile; fileRef = 000000000000000000BAD00A; };
+		000000000000000000BAD00D /* buildComps/CompsApp.swift */ = { isa = PBXBuildFile; fileRef = 000000000000000000BAD00C; };
+		000000000000000000BAD00F /* buildComps/Detail.swift */ = { isa = PBXBuildFile; fileRef = 000000000000000000BAD00E; };
+		000000000000000000BAD011 /* buildComps/Discover.swift */ = { isa = PBXBuildFile; fileRef = 000000000000000000BAD010; };
+		000000000000000000BAD013 /* buildComps/Holdings.swift */ = { isa = PBXBuildFile; fileRef = 000000000000000000BAD012; };
+		000000000000000000BAD015 /* buildComps/Library.swift */ = { isa = PBXBuildFile; fileRef = 000000000000000000BAD014; };
+		000000000000000000BAD017 /* buildComps/Scanner.swift */ = { isa = PBXBuildFile; fileRef = 000000000000000000BAD016; };
+		000000000000000000BAD019 /* buildComps/Settings.swift */ = { isa = PBXBuildFile; fileRef = 000000000000000000BAD018; };
+/* End PBXBuildFile section */
+
+/* Begin PBXGroup section */
+		000000000000000000BAD01D /* rootGroup */ = { isa = PBXGroup; children = (000000000000000000BAD000, 000000000000000000BAD002, 000000000000000000BAD004, 000000000000000000BAD006, 000000000000000000BAD008, 000000000000000000BAD00A, 000000000000000000BAD00C, 000000000000000000BAD00E, 000000000000000000BAD010, 000000000000000000BAD012, 000000000000000000BAD014, 000000000000000000BAD016, 000000000000000000BAD018, 000000000000000000BAD01A, 000000000000000000BAD01C, ); sourceTree = "<group>"; };
+		000000000000000000BAD01C /* products */ = { isa = PBXGroup; children = (000000000000000000BAD01B, ); name = Products; sourceTree = "<group>"; };
+/* End PBXGroup section */
+
+/* Begin PBXSourcesBuildPhase section */
+		000000000000000000BAD01E /* Sources */ = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (000000000000000000BAD00B, 000000000000000000BAD00D, 000000000000000000BAD00F, 000000000000000000BAD011, 000000000000000000BAD013, 000000000000000000BAD015, 000000000000000000BAD017, 000000000000000000BAD019, ); runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		000000000000000000BAD01F /* Frameworks */ = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXResourcesBuildPhase section */
+		000000000000000000BAD020 /* Resources */ = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (000000000000000000BAD001, 000000000000000000BAD003, 000000000000000000BAD005, 000000000000000000BAD007, 000000000000000000BAD009, ); runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXNativeTarget section */
+		000000000000000000BAD022 /* target */ = { isa = PBXNativeTarget; buildConfigurationList = 000000000000000000BAD021; buildPhases = (000000000000000000BAD01E, 000000000000000000BAD01F, 000000000000000000BAD020, ); buildRules = (); dependencies = (); name = Comps; productName = Comps; productReference = 000000000000000000BAD01B; productType = "com.apple.product-type.application"; };
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		000000000000000000BAD024 /* project */ = { isa = PBXProject; attributes = { BuildIndependentTargetsInParallel = YES; LastSwiftUpdateCheck = 1600; LastUpgradeCheck = 1600; }; buildConfigurationList = 000000000000000000BAD023; compatibilityVersion = "Xcode 14.0"; developmentRegion = en; hasScannedForEncodings = 0; knownRegions = (en, Base,); mainGroup = 000000000000000000BAD01D; productRefGroup = 000000000000000000BAD01C; projectDirPath = ""; projectRoot = ""; targets = (000000000000000000BAD022, ); };
+/* End PBXProject section */
+
+/* Begin XCConfigurationList section */
+		000000000000000000BAD023 /* projectConf */ = { isa = XCConfigurationList; buildConfigurations = (000000000000000000BAD025, 000000000000000000BAD026, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		000000000000000000BAD021 /* targetConf */ = { isa = XCConfigurationList; buildConfigurations = (000000000000000000BAD027, 000000000000000000BAD028, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+/* End XCConfigurationList section */
+
+/* Begin XCBuildConfiguration section */
+		000000000000000000BAD025 /* projectDebug */ = { isa = XCBuildConfiguration; buildSettings = { CLANG_ENABLE_MODULES = YES; CLANG_ENABLE_OBJC_ARC = YES; IPHONEOS_DEPLOYMENT_TARGET = 17.0; SDKROOT = iphoneos; SWIFT_VERSION = 5.0; SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)"; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; ENABLE_TESTABILITY = YES; }; name = Debug; };
+		000000000000000000BAD026 /* projectRelease */ = { isa = XCBuildConfiguration; buildSettings = { CLANG_ENABLE_MODULES = YES; CLANG_ENABLE_OBJC_ARC = YES; IPHONEOS_DEPLOYMENT_TARGET = 17.0; SDKROOT = iphoneos; SWIFT_VERSION = 5.0; SWIFT_COMPILATION_MODE = wholemodule; SWIFT_OPTIMIZATION_LEVEL = "-O"; }; name = Release; };
+		000000000000000000BAD027 /* targetDebug */ = { isa = XCBuildConfiguration; buildSettings = { ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; GENERATE_INFOPLIST_FILE = NO; INFOPLIST_FILE = Comps/Info.plist; LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks"; MARKETING_VERSION = 1.0.0; PRODUCT_BUNDLE_IDENTIFIER = com.comps.studio; PRODUCT_NAME = Comps; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; SUPPORTS_MACCATALYST = NO; TARGETED_DEVICE_FAMILY = 1; }; name = Debug; };
+		000000000000000000BAD028 /* targetRelease */ = { isa = XCBuildConfiguration; buildSettings = { ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; GENERATE_INFOPLIST_FILE = NO; INFOPLIST_FILE = Comps/Info.plist; LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks"; MARKETING_VERSION = 1.0.0; PRODUCT_BUNDLE_IDENTIFIER = com.comps.studio; PRODUCT_NAME = Comps; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; SUPPORTS_MACCATALYST = NO; TARGETED_DEVICE_FAMILY = 1; }; name = Release; };
+/* End XCBuildConfiguration section */
+	};
+	rootObject = 000000000000000000BAD024;
+}

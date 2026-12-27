@@ -1,0 +1,12 @@
+node_modules/
+dist/
+Comps.html
+.work/
+.DS_Store
+*.xcuserstate
+xcuserdata/
+DerivedData/
+.env*
+*.ipa
+*.xcarchive
+*.zip

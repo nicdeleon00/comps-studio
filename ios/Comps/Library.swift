@@ -1,0 +1,204 @@
+import SwiftUI
+import UniformTypeIdentifiers
+
+struct Lot: Codable, Identifiable {
+    var id = UUID().uuidString
+    var product: Int
+    var variant: String
+    var condition: String
+    var grade = ""
+    var value: Int?
+    var paid: Int?
+    var count = 1
+    var binder = "Main"
+    var added = Int(Date().timeIntervalSince1970 * 1000)
+
+    init(_ item: Item, variant: String? = nil) {
+        product = item.id
+        self.variant = variant ?? item.variants[0].id
+        condition = item.type == .sealed ? "Sealed" : "NM"
+    }
+    var info: String { "\(count) × \(condition == "Graded" ? grade : condition) · \(binder)" }
+    var valid: Bool {
+        (1...9999).contains(count) && (0..<1_000_000_000).contains(paid ?? 0) &&
+            (0..<1_000_000_000).contains(value ?? 0) && product > 0 &&
+            ["NM","LP","MP","HP","DMG","Sealed","Graded"].contains(condition)
+    }
+}
+
+struct Sale: Codable, Identifiable {
+    var id = UUID().uuidString
+    var lot: Lot
+    var gross: Int
+    var fees: Int
+    var date = Int(Date().timeIntervalSince1970 * 1000)
+    var net: Int { gross - fees }
+    var profit: Int? { lot.paid.map { net - $0 * lot.count } }
+}
+
+struct Book: Codable {
+    var version = 1
+    var lots: [Lot] = []
+    var watch: [String:Int] = [:]
+    var sales: [Sale] = []
+
+    static func decode(_ data: Data) throws -> Book {
+        let b = try JSONDecoder().decode(Book.self, from:data)
+        guard b.version == 1, b.lots.allSatisfy({ $0.valid }), Set(b.lots.map { $0.id }).count == b.lots.count,
+              b.sales.allSatisfy({ $0.lot.valid && (0..<1_000_000_000).contains($0.gross) && (0..<1_000_000_000).contains($0.fees) }),
+              b.watch.allSatisfy({ Int($0.key) != nil && (0..<1_000_000_000).contains($0.value) }) else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        return b
+    }
+    func copies(_ item: Int) -> Int {
+        lots.filter { $0.product == item }.reduce(0) { $0 + $1.count }
+    }
+    mutating func add(_ lot: Lot) {
+        if let index = lots.firstIndex(where: { $0.id == lot.id }) { lots[index] = lot }
+        else { lots.insert(lot, at:0) }
+    }
+    mutating func sell(_ id: String, quantity: Int, gross: Int, fees: Int) {
+        guard let index = lots.firstIndex(where: { $0.id == id }), quantity > 0,
+              quantity <= lots[index].count, gross >= 0, fees >= 0 else { return }
+        var lot = lots[index]
+        lot.count = quantity
+        sales.insert(Sale(lot:lot,gross:gross,fees:fees),at:0)
+        lots[index].count -= quantity
+        if lots[index].count == 0 { lots.remove(at:index) }
+    }
+    mutating func undo(_ sale: Sale) {
+        guard sales.contains(where: { $0.id == sale.id }) else { return }
+        sales.removeAll { $0.id == sale.id }
+        var copy = sale.lot
+        copy.id = UUID().uuidString
+        lots.insert(copy,at:0)
+    }
+}
+
+struct Backup: FileDocument {
+    static var readableContentTypes: [UTType] { [.json] }
+    var book: Book
+    init(_ book: Book) { self.book = book }
+    init(configuration: ReadConfiguration) throws {
+        book = try Book.decode(configuration.file.regularFileContents ?? Data())
+    }
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: try JSONEncoder().encode(book))
+    }
+}
+
+@MainActor final class Store: ObservableObject {
+    @Published var catalog = Catalog()
+    @Published var book = Book()
+    @Published var working = false
+    @Published var failure: String?
+    @Published var route = 0
+    @Published var feedback = 0
+    @Published var tray: [Int] = [] {
+        didSet { UserDefaults.standard.set(tray,forKey:"review") }
+    }
+    private var path: URL { URL.documentsDirectory.appending(path:"comps.json") }
+    private var locked = false
+
+    func start() async {
+        guard catalog.items.isEmpty && !working else { return }
+        working = true
+        defer { working = false }
+        do {
+            let feed = try await Task.detached(priority:.userInitiated) { try Catalog.snapshot() }.value
+            catalog = feed
+            #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("--smoke") {
+                try smokeCheck(feed)
+                return
+            }
+            #endif
+        } catch { failure = "Couldn’t load the catalog. Try refreshing when online." }
+        tray = (UserDefaults.standard.array(forKey:"review") as? [Int] ?? []).filter { catalog.items[$0] != nil }
+        if FileManager.default.fileExists(atPath:path.path) {
+            do { book = try Book.decode(Data(contentsOf:path)) }
+            catch {
+                locked = true
+                failure = "This library couldn’t be read. Writes are paused to protect it. Restore a valid backup in Settings."
+            }
+        }
+        if !catalog.items.isEmpty {
+            working = false
+            await refresh(silent:true)
+        } else {
+            working = false
+        }
+    }
+
+    func refresh(silent: Bool = false) async {
+        guard !working else { return }
+        working = true
+        defer { working = false }
+        do {
+            let live = try await Catalog.update()
+            if live.timestamp >= catalog.timestamp {
+                catalog = live
+            }
+        } catch {
+            if !silent { failure = "Update unavailable. The previous catalog is still saved." }
+        }
+    }
+
+    @discardableResult
+    func change(restoring: Bool = false, _ transform: (inout Book) -> Void) -> Bool {
+        guard !locked || restoring else { failure = "Restore a backup before changing this library."; return false }
+        var next = book
+        transform(&next)
+        do {
+            let data = try JSONEncoder().encode(next)
+            try data.write(to:path,options:[.atomic,.completeFileProtectionUnlessOpen])
+            book = next
+            locked = false
+            feedback += 1
+            return true
+        } catch {
+            failure = "Changes couldn’t be saved. Check available storage."
+            return false
+        }
+    }
+
+    func toggle(_ card: Item) {
+        let key = String(card.id)
+        change { $0.watch[key] = $0.watch[key] == nil ? 0 : nil }
+    }
+    var reached: [Item] {
+        book.watch.compactMap { key,target in
+            guard let id = Int(key),let item = catalog.items[id],let price = item.price,
+                  target > 0 && price <= target else { return nil }
+            return item
+        }
+    }
+}
+
+#if DEBUG
+extension Store {
+    private func smokeCheck(_ feed: Catalog) throws {
+        guard let card = feed.items[517045], card.price != nil else { fatalError("Catalog unavailable") }
+        precondition(feed.search("umbreon 215/203",channel:.en).first?.id == 246723)
+        precondition(feed.search("pikachu ex 132/106",channel:.ja).first?.id == 587699)
+        precondition(feed.items[242436]?.type == .sealed)
+        precondition(Recognizer.identify("Charizard ex 330 HP MEW 199/165",in:feed) == 517045)
+        precondition(Recognizer.identify("energy 20 HP",in:feed) == nil)
+        precondition(amount("150.01") == 15001 && amount("5.445") == nil)
+        precondition(feed.series[card.id]?["holofoil"]?.lastDays(7).change != nil)
+        var book = Book()
+        var lot = Lot(card)
+        lot.paid = 15001
+        lot.count = 2
+        book.add(lot)
+        book.sell(lot.id,quantity:1,gross:27500,fees:3575)
+        precondition(book.sales.first?.profit == 8924 && book.copies(card.id) == 1)
+        let sale = book.sales[0]
+        book.undo(sale)
+        let checked = try Book.decode(JSONEncoder().encode(book))
+        precondition(checked.copies(card.id) == 2 && checked.sales.isEmpty)
+        try Data("passed".utf8).write(to:URL.documentsDirectory.appending(path:"smoke-ok"))
+    }
+}
+#endif
