@@ -19,7 +19,11 @@ import {
   Copy,
 } from 'lucide-react'
 import '@fontsource-variable/geist/index.css'
+import '@fontsource-variable/source-serif-4/index.css'
+import '@fontsource/barlow-condensed/latin-800.css'
+import '@fontsource/ibm-plex-mono/latin-500.css'
 import './style.css'
+import './print.css'
 import { emptyBook, findProducts, money, parseBook, quote, inputMoney, normalize } from './model.ts'
 import type { Product, Category, Lot, Book } from './model.ts'
 import { load } from './feed.ts'
@@ -467,8 +471,10 @@ function App() {
       <header>
         <div className="shell nav">
           <a className="brand" href="#discover">
-            <img src="./mark.svg" alt="" />
-            Comps
+            <svg viewBox="0 0 46 40" width="44" height="40" aria-hidden="true">
+              <path fill="currentColor" d="M1 33 14 5h7L8 33zm10 0L24 5h7L18 33zm10 0L34 5h7L28 33z"/>
+            </svg>
+            <i>Comps</i>
           </a>
           <nav>
             {tabs.map(([key, label, Icon]) => (

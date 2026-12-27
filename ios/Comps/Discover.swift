@@ -1,5 +1,24 @@
 import SwiftUI
 
+private struct Stripes: View {
+    var body: some View {
+        HStack(spacing:2) {
+            ForEach(0..<3,id:\.self) { _ in
+                Rectangle().fill(Color(red:0.93,green:0.29,blue:0.14)).frame(width:5,height:25)
+            }
+        }.transformEffect(CGAffineTransform(a:1,b:0,c:-0.38,d:1,tx:5,ty:0)).padding(.horizontal,5)
+    }
+}
+
+private enum PageArt {
+    static let backdrop: UIImage = {
+        if let path = Bundle.main.path(forResource:"sunset",ofType:"png"),
+           let image = UIImage(contentsOfFile:path) { return image }
+        return UIImage()
+    }()
+    static let ink = Color(red:0.08,green:0.13,blue:0.19)
+}
+
 struct Spotlight: View {
     @EnvironmentObject private var store: Store
     @Environment(\.accessibilityReduceMotion) private var reduced
@@ -8,24 +27,25 @@ struct Spotlight: View {
     var body: some View {
         let history = store.catalog.currentLine(item)
         ViewThatFits(in:.horizontal) {
-            HStack(spacing:4) {
-                copy(history).frame(minWidth:165,alignment:.leading)
-                Spacer(minLength:0)
-                image.frame(width:120).padding(.trailing,7)
+            HStack(spacing:7) {
+                copy(history).frame(minWidth:151,maxWidth:.infinity,alignment:.leading)
+                image.frame(width:116).padding(.trailing,7)
             }
             VStack { image.frame(width:135); copy(history) }
         }
-        .padding(.horizontal,18).padding(.vertical,30).padding(.bottom,14)
-        .frame(maxWidth:.infinity,minHeight:248,alignment:.leading)
+        .padding(.horizontal,18).padding(.vertical,21).padding(.bottom,13)
+        .frame(maxWidth:.infinity,minHeight:235,alignment:.leading)
         .background {
             GeometryReader { size in
-                Image("sunset").resizable().scaledToFill()
-                    .frame(width:size.size.width,height:size.size.height).clipped()
-                    .overlay(LinearGradient(colors:[.black.opacity(0.76),.black.opacity(0.43),.clear],startPoint:.leading,endPoint:.trailing))
+                Image(uiImage:PageArt.backdrop).resizable()
+                    .frame(width:size.size.width*1.22,height:size.size.height)
+                    .offset(x:-size.size.width*0.09)
+                    .overlay(LinearGradient(colors:[Color(red:1,green:0.92,blue:0.78).opacity(0.56),.clear],startPoint:.leading,endPoint:.center))
             }
+            .background(Color(red:1,green:0.9,blue:0.75))
         }
-        .environment(\.colorScheme,.dark)
-        .clipShape(RoundedRectangle(cornerRadius:22,style:.continuous))
+        .environment(\.colorScheme,.light)
+        .clipShape(RoundedRectangle(cornerRadius:11,style:.continuous))
     }
 
     var image: some View {
@@ -36,22 +56,26 @@ struct Spotlight: View {
     }
     func copy(_ points: [Sample]) -> some View {
         VStack(alignment:.leading,spacing:5) {
-            Label("SPOTLIGHT",systemImage:"sparkles").font(.caption2.bold()).tracking(1.5).foregroundStyle(Color(red:1,green:0.65,blue:0.45))
-            Text(item.short).font(.title.bold()).tracking(-1).lineLimit(2).minimumScaleFactor(0.77).padding(.top,9)
-            Text(item.caption).font(.caption).foregroundStyle(.white.opacity(0.86))
+            HStack(spacing:1) {
+                Stripes().scaleEffect(0.54).frame(width:21,height:13)
+                Text("FEATURED CARD").font(.system(.caption2,design:.monospaced,weight:.semibold)).tracking(0.8)
+            }
+            Text(item.short).font(.system(.title,design:.serif,weight:.black)).tracking(-1.3)
+                .lineLimit(1).minimumScaleFactor(0.60).padding(.top,9)
+            Text(item.caption).font(.caption.weight(.medium)).lineLimit(2)
             HStack(spacing:6) {
-                Text(usd(item.price)).font(.title3.bold()).monospacedDigit()
+                Text(usd(item.price)).font(.title3.bold())
                 Delta(fraction:points.lastDays(7).change)
             }.minimumScaleFactor(0.8).padding(.vertical,7)
             HStack {
                 NavigationLink { DetailScreen(item:item) } label: {
-                    HStack { Text("View card"); Image(systemName:"arrow.up.right") }
-                        .font(.subheadline.bold()).padding(.horizontal,13).frame(minHeight:42)
-                        .background(Color.ember,in:RoundedRectangle(cornerRadius:12)).foregroundStyle(.black)
+                    Text("View card")
+                        .font(.subheadline.bold()).padding(.horizontal,14).frame(minHeight:42)
+                        .background(PageArt.ink,in:RoundedRectangle(cornerRadius:6)).foregroundStyle(.white)
                 }
                 StarButton(item:item)
             }
-        }.foregroundStyle(.white)
+        }.foregroundStyle(PageArt.ink)
     }
 }
 
@@ -62,25 +86,48 @@ struct DiscoverScreen: View {
     @State private var range = 30
     @State private var settings = false
     @State private var expanded = false
+    @State private var slide = 0
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduced
     @ScaledMetric private var cardWidth: CGFloat = 142
     var body: some View {
         ScrollView {
-            LazyVStack(alignment:.leading,spacing:24) {
+            LazyVStack(alignment:.leading,spacing:17) {
+                HStack(spacing:8) {
+                    Stripes()
+                    Text("Comps").font(.system(size:32,weight:.black)).italic().tracking(-2)
+                    Spacer()
+                    Button { store.route = 3 } label: {
+                        Image(systemName:store.reached.isEmpty ? "bell" : "bell.badge.fill")
+                            .frame(width:40,height:44)
+                    }.accessibilityLabel("Price alerts")
+                    Button { settings = true } label: { Image(systemName:"gearshape").frame(width:34,height:44) }.accessibilityLabel("Settings")
+                }.foregroundStyle(.primary).padding(.horizontal,17)
+                if Date().timeIntervalSince(store.catalog.timestamp) > 129600 {
+                    Text("Saved prices · \(store.catalog.timestamp.formatted(date:.abbreviated,time:.omitted))").font(.caption).padding(.horizontal)
+                }
                 if typeSize.isAccessibilitySize {
                     if let first = store.catalog.featured.first, let item = store.catalog.items[first] {
                         Spotlight(item:item).padding(.horizontal)
                     }
                 } else {
-                    TabView {
-                        ForEach(store.catalog.featured,id:\.self) { id in
-                            if let item = store.catalog.items[id] { Spotlight(item:item).padding(.horizontal) }
+                    TabView(selection:$slide) {
+                        ForEach(Array(store.catalog.featured.enumerated()),id:\.offset) { index,id in
+                            if let item = store.catalog.items[id] { Spotlight(item:item).padding(.horizontal).tag(index) }
                         }
                     }
-                    .tabViewStyle(.page).frame(height:typeSize > .large ? 320 : 258)
+                    .tabViewStyle(.page(indexDisplayMode:.never)).frame(height:typeSize > .large ? 310 : 240)
+                    .overlay(alignment:.bottomLeading) {
+                        HStack(spacing:3) {
+                            ForEach(store.catalog.featured.indices,id:\.self) { n in
+                                Rectangle().fill(PageArt.ink.opacity(slide == n ? 1 : 0.24)).frame(width:17,height:3)
+                            }
+                        }.padding(.leading,36).padding(.bottom,19).accessibilityHidden(true)
+                    }
                 }
                 VStack(alignment:.leading,spacing:15) {
                     HStack {
-                        SectionTitle("Chase cards","flame")
+                        Text("Chase cards").font(.system(.title2,design:.serif,weight:.bold)).tracking(-0.8)
                         Spacer()
                         Menu {
                             Picker("Product",selection:$channel) {
@@ -88,9 +135,10 @@ struct DiscoverScreen: View {
                             }
                         } label: {
                             HStack { Text(channel.title); Image(systemName:"chevron.down") }
-                                .font(.caption.bold()).padding(9).background(Color.surface,in:Capsule())
+                                .font(.subheadline.bold()).foregroundStyle(.primary)
                         }
                     }.padding(.horizontal)
+                    Divider().padding(.horizontal)
                     ScrollView(.horizontal) {
                         LazyHStack(spacing:15) {
                             ForEach(store.catalog.picks[channel] ?? [],id:\.self) { id in
@@ -116,7 +164,7 @@ struct DiscoverScreen: View {
                         }
                     }
                     Button(expanded ? "Show fewer" : "View all movers") { expanded.toggle() }.font(.subheadline.bold())
-                }.padding().background(Color.surface,in:RoundedRectangle(cornerRadius:20)).padding(.horizontal)
+                }.padding(.horizontal)
                 VStack(alignment:.leading,spacing:14) {
                     NavigationLink { SetsScreen() } label: { SectionTitle("Set library","square.grid.2x2") }
                     NavigationLink { TradeScreen() } label: { SectionTitle("Trade desk","arrow.left.arrow.right") }
@@ -131,20 +179,9 @@ struct DiscoverScreen: View {
                 }.buttonStyle(.plain).padding(.horizontal)
             }.padding(.vertical,10)
         }
-        .background(Color(uiColor:.systemGroupedBackground))
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement:.topBarLeading) {
-                HStack(spacing:4) {
-                    Image("Mark").resizable().frame(width:33,height:33)
-                    Text("Comps").font(.system(.title2,design:.rounded,weight:.black)).tracking(-0.9)
-                }
-            }
-            ToolbarItemGroup(placement:.topBarTrailing) {
-                Button { store.route = 3 } label: { Image(systemName:store.reached.isEmpty ? "bell" : "bell.badge.fill") }.accessibilityLabel("Price alerts")
-                Button { settings = true } label: { Image(systemName:"gearshape") }.accessibilityLabel("Settings")
-            }
-        }
+        .background(scheme == .light ? Color(red:0.978,green:0.974,blue:0.952) : Color(red:0.06,green:0.07,blue:0.085))
+        .toolbar(.hidden, for:.navigationBar)
+        .animation(reduced ? nil : .snappy(duration:0.25),value:channel)
         .sheet(isPresented:$settings) { SettingsScreen() }
         .refreshable { await store.refresh() }
     }

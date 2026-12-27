@@ -111,6 +111,29 @@ struct Backup: FileDocument {
             #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("--smoke") {
                 try smokeCheck(feed)
+                var test = ["Loaded \(feed.items.count) bundled products"]
+                if ProcessInfo.processInfo.arguments.contains("--live") {
+                    let next = try await Catalog.update(after:.distantPast)
+                    if let latest = next {
+                        catalog = latest
+                        let readback = try Catalog.snapshot()
+                        precondition(readback.items.count == latest.items.count)
+                        test.append("Reopened \(readback.items.count) live products from disk")
+                    }
+                }
+                let sample = catalog
+                let recognized = await Task.detached {
+                    var matches = 0
+                    for id in [517045,590027,246723,534919] {
+                        guard let url = Bundle.main.url(forResource:String(id),withExtension:"jpg",subdirectory:"art"),
+                              let bytes = try? Data(contentsOf:url),
+                              let scan = try? Recognizer.read(bytes,pockets:1,catalog:sample) else { continue }
+                        if scan.ids.first == id { matches += 1 }
+                    }
+                    return matches
+                }.value
+                test.append("Vision matched \(recognized) of 4 bundled reference images")
+                try Data(test.joined(separator:"\n").utf8).write(to:URL.documentsDirectory.appending(path:"smoke-ok"))
                 return
             }
             #endif
@@ -136,8 +159,8 @@ struct Backup: FileDocument {
         working = true
         defer { working = false }
         do {
-            let live = try await Catalog.update()
-            if live.timestamp >= catalog.timestamp {
+            let next = try await Catalog.update(after:catalog.timestamp)
+            if let live = next {
                 catalog = live
             }
         } catch {
@@ -198,7 +221,6 @@ extension Store {
         book.undo(sale)
         let checked = try Book.decode(JSONEncoder().encode(book))
         precondition(checked.copies(card.id) == 2 && checked.sales.isEmpty)
-        try Data("passed".utf8).write(to:URL.documentsDirectory.appending(path:"smoke-ok"))
     }
 }
 #endif

@@ -34,10 +34,11 @@ function Spotlight() {
       <div className="scene" />
       <div className="heroCopy" key={p.id}>
         <span className="kicker">
-          <Sparkles size={15} fill="currentColor" />
-          Card spotlight
+          <i /> Featured card
         </span>
-        <h1>{title(p)}</h1>
+        <h1>
+          {title(p).split(' ')[0]} <em>{title(p).split(' ').slice(1).join(' ')}</em>
+        </h1>
         <Meta p={p} />
         <div className="heroValue">
           {money(quote(p))}
@@ -47,15 +48,35 @@ function Spotlight() {
         </div>
         <div className="actions">
           <button className="primary" onClick={() => open(p)}>
-            View card <ArrowUpRight size={18} />
+            View card
           </button>
           <Watch p={p} />
         </div>
       </div>
-      <button className="heroCard" key={'a' + p.id} onClick={() => open(p)}>
+      <button
+        className="heroCard"
+        key={'a' + p.id}
+        onClick={() => open(p)}
+        onPointerMove={(e) => {
+          if (e.pointerType !== 'mouse' || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+          const r = e.currentTarget.getBoundingClientRect()
+          const x = (e.clientX - r.left) / r.width,
+            y = (e.clientY - r.top) / r.height
+          e.currentTarget.style.setProperty('--lean', (x - 0.5) * 22 + 'deg')
+          e.currentTarget.style.setProperty('--rise', (0.5 - y) * 18 + 'deg')
+          e.currentTarget.style.setProperty('--light', 100 * x + '%')
+        }}
+        onPointerLeave={(e) => {
+          e.currentTarget.removeAttribute('style')
+        }}
+      >
         <Photo p={p} big />
       </button>
       <div className="dots">
+        <button aria-label="Previous feature" onClick={() => setPage((page + 3) % 4)}>
+          <ChevronLeft size={16} />
+        </button>
+        <span>0{page + 1}</span>
         {board.spotlight.map((id, i) => (
           <button
             title={'Spotlight ' + (i + 1)}
@@ -64,6 +85,10 @@ function Spotlight() {
             key={id}
           />
         ))}
+        <span>04</span>
+        <button aria-label="Next feature" onClick={() => setPage((page + 1) % 4)}>
+          <ChevronRight size={16} />
+        </button>
       </div>
     </section>
   )
@@ -74,10 +99,7 @@ export function Movers({ full = false }: { full?: boolean }) {
   return (
     <section className={'movers ' + (full ? 'full' : '')}>
       <div className="sectionHead">
-        <h2>
-          <Activity />
-          Market movers
-        </h2>
+        <h2>Market movers</h2>
         <Segments
           items={[
             ['7', '7D'],
@@ -87,7 +109,11 @@ export function Movers({ full = false }: { full?: boolean }) {
           value={days}
         />
       </div>
-      {board.movers.slice(0, full ? 12 : 4).map((id) => {
+      <div className="columnHeads">
+        <span>Card / Set</span>
+        <span>Price · {days}D</span>
+      </div>
+      {board.movers.slice(0, full ? 12 : 5).map((id) => {
         const p = products.get(id)!,
           history = board.history[id]?.[p.variants[0][0]] || []
         const line =
@@ -106,7 +132,7 @@ export function Movers({ full = false }: { full?: boolean }) {
       })}
       {!full && (
         <button className="more" onClick={() => panel('movers')}>
-          View all movers <ArrowRight size={15} />
+          View all movers <span>+{board.movers.length - 5}</span>
         </button>
       )}
       {full && (
@@ -123,13 +149,10 @@ export function Deals({ full = false }: { full?: boolean }) {
   return (
     <section className="block">
       <div className="sectionHead">
-        <h2>
-          <Tags />
-          Below market
-        </h2>
+        <h2>Below market</h2>
         {!full && (
           <button className="link" onClick={() => panel('deals')}>
-            See all <ArrowRight size={16} />
+            See all
           </button>
         )}
       </div>
@@ -178,10 +201,7 @@ export function Discover() {
       </div>
       <section className="chase block">
         <div className="sectionHead">
-          <h2>
-            <Flame />
-            Chase cards
-          </h2>
+          <h2>Chase cards</h2>
           <Segments<Category>
             items={[
               ['en', 'English'],
@@ -211,12 +231,9 @@ export function Discover() {
       </section>
       <Deals />
       <div className="sectionHead block">
-        <h2>
-          <Library />
-          Set library
-        </h2>
+        <h2>Set library</h2>
         <button className="link" onClick={() => go('sets')}>
-          All sets <ArrowRight size={16} />
+          All sets
         </button>
       </div>
       <div className="setGrid">

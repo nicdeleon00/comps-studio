@@ -106,6 +106,7 @@ func simplified(_ text: String) -> String {
 struct Catalog {
     typealias Object = [String: Any]
     var items: [Int: Item] = [:]
+    var numbers: [String:[Int]] = [:]
     var order: [Int] = []
     var sets: [String: [Int]] = [:]
     var featured: [Int] = []
@@ -150,7 +151,9 @@ struct Catalog {
     static var cache: URL { URL.cachesDirectory.appending(path: "Market", directoryHint: .isDirectory) }
 
     static func snapshot() throws -> Catalog {
-        let cached = files.map { cache.appending(path: $0 + ".json") }
+        let active = try? String(contentsOf:cache.appending(path:"active"),encoding:.utf8)
+        let folder = active.map { cache.appending(path:$0) } ?? cache
+        let cached = files.map { folder.appending(path: $0 + ".json") }
         if let data = try? cached.map({ try Data(contentsOf: $0) }),
            let catalog = try? parse(data) {
             return catalog
@@ -170,17 +173,35 @@ struct Catalog {
         return data
     }
 
-    static func update() async throws -> Catalog {
+    static func update(after timestamp: Date) async throws -> Catalog? {
         let status = try await download(host + "status.json")
-        guard let release = try object(status)["release"] as? String,
+        let manifest = try object(status)
+        guard let release = manifest["release"] as? String,
+              let updated = manifest["updatedAt"] as? NSNumber,
               release.range(of:"^[0-9]+-[0-9]+$",options:.regularExpression) != nil else { throw URLError(.badServerResponse) }
-        var payload: [Data] = []
-        for key in files { payload.append(try await download(host + key + ".json?release=" + release)) }
-        let result = try parse(payload)
-        try FileManager.default.createDirectory(at: cache, withIntermediateDirectories: true)
-        for (key,data) in zip(files,payload) {
-            try data.write(to: cache.appending(path: key + ".json"), options: .atomic)
+        if updated.doubleValue / 1000 <= timestamp.timeIntervalSince1970 { return nil }
+        let payload = try await withThrowingTaskGroup(of:(Int,Data).self) { group in
+            for (index,key) in files.enumerated() {
+                group.addTask {
+                    let bytes = try await download(host + key + ".json?release=" + release)
+                    return (index,bytes)
+                }
+            }
+            var results = Array(repeating:Data(),count:files.count)
+            for try await (index,bytes) in group { results[index] = bytes }
+            return results
         }
+        let result = try parse(payload)
+        guard result.items.count == manifest["products"] as? Int else { throw URLError(.badServerResponse) }
+        let pointer = cache.appending(path:"active")
+        let previous = try? String(contentsOf:pointer,encoding:.utf8)
+        let slot = previous == "a" ? "b" : "a"
+        let directory = cache.appending(path:slot,directoryHint:.isDirectory)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        for (key,data) in zip(files,payload) {
+            try data.write(to: directory.appending(path: key + ".json"), options: .atomic)
+        }
+        try Data(slot.utf8).write(to:pointer,options:.atomic)
         return result
     }
 
@@ -221,6 +242,9 @@ struct Catalog {
                 let key = [name,number,code,group,rarity,String(id)].joined(separator:" ").lowercased().replacingOccurrences(of:"é",with:"e")
                 catalog.items[id] = Item(id:id,name:name,setID:sid,set:group,code:code,number:number,rarity:rarity,type:type,variants:prints,key:key)
                 catalog.order.append(id)
+                if type == .en, let stem = number.split(separator:"/").first {
+                    catalog.numbers[stem.lowercased(),default:[]].append(id)
+                }
                 catalog.sets[sid,default:[]].append(id)
             }
         }

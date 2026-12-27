@@ -123,26 +123,27 @@ export async function update(state, board, release, now = Date.now()) {
   }
   status.total = queue.length
   async function sync({ cat, index, set, sid, cards, sealed }) {
-    const direct = cat===85 || Date.parse(set.skus_modified) < now-48*3600000
-    const sku = await read(cat + '/sets/' + sid + (direct?'/pricing':'/skus'))
+    const direct = cat === 85 || Date.parse(set.skus_modified) < now - 48 * 3600000
+    const sku = await read(cat + '/sets/' + sid + (direct ? '/pricing' : '/skus'))
     const timestamp = Date.parse(sku.updated)
     if (
       String(sku.set_id) !== sid ||
-      !(direct?sku.prices:sku.products) ||
+      !(direct ? sku.prices : sku.products) ||
       !Number.isFinite(timestamp) ||
       timestamp < now - 60 * 3600000 ||
       timestamp > now + 3600000
     )
       throw Error('Stale or invalid SKU response')
-    const prices = direct?{}:skuTable(sku.products, 'EN')
-    if(direct) for(const [id,obj] of Object.entries(sku.prices)){
-      if(!/^\d+$/.test(id))continue
-      for(const [label,q] of Object.entries(obj.tcg||{})){
-        if(!positive(q.market)||!/^[a-zA-Z0-9 ][a-zA-Z0-9 ()-]*$/.test(label))continue
-        const group=prices[id]??={}
-        group[variant(label)]={market:q.market,low:q.low,name:label,listings:0}
+    const prices = direct ? {} : skuTable(sku.products, 'EN')
+    if (direct)
+      for (const [id, obj] of Object.entries(sku.prices)) {
+        if (!/^\d+$/.test(id)) continue
+        for (const [label, q] of Object.entries(obj.tcg || {})) {
+          if (!positive(q.market) || !/^[a-zA-Z0-9 ][a-zA-Z0-9 ()-]*$/.test(label)) continue
+          const group = (prices[id] ??= {})
+          group[variant(label)] = { market: q.market, low: q.low, name: label, listings: 0 }
+        }
       }
-    }
     if (!Object.keys(prices).length && (cards.length || sealed.length)) throw Error('No priced products')
     const check = setsSeen[sid]
     const newProducts = Object.keys(prices).some((id) => !all.has(+id))
@@ -222,7 +223,7 @@ export async function update(state, board, release, now = Date.now()) {
         }
         run[1] = price.market
         run[4] = change(h, 30) ?? change(h, 7)
-        if(price.conditions)run[5] = price.conditions
+        if (price.conditions) run[5] = price.conditions
         if (
           price.listings >= 4 &&
           price.market > 10 &&

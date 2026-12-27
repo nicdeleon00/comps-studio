@@ -47,15 +47,23 @@ jobs:
           xcrun simctl boot "$DEVICE" || true
           xcrun simctl bootstatus "$DEVICE" -b
           xcrun simctl install "$DEVICE" Build/Build/Products/Debug-iphonesimulator/Comps.app
-          xcrun simctl launch "$DEVICE" com.comps.studio --smoke
+          xcrun simctl launch "$DEVICE" com.comps.studio --smoke --live
           APP=$(xcrun simctl get_app_container "$DEVICE" com.comps.studio data)
-          for n in {1..45}; do
+          for n in {1..95}; do
             if test -f "$APP/Documents/smoke-ok"; then break; fi
             sleep 1
           done
-          test -f "$APP/Documents/smoke-ok"
+          if ! test -f "$APP/Documents/smoke-ok"; then
+            xcrun simctl io "$DEVICE" screenshot failure.png
+            exit 1
+          fi
+          cp "$APP/Documents/smoke-ok" simulator.txt
+          cat simulator.txt
           sleep 3
           xcrun simctl io "$DEVICE" screenshot iPhone.png
+          xcrun simctl ui "$DEVICE" appearance dark
+          sleep 2
+          xcrun simctl io "$DEVICE" screenshot Dark.png
       - name: Build unsigned device archive
         run: |
           xcodebuild -project ios/Comps.xcodeproj -scheme Comps -configuration Release -destination 'generic/platform=iOS' -derivedDataPath Build CODE_SIGNING_ALLOWED=NO build
@@ -63,9 +71,13 @@ jobs:
           ditto Build/Build/Products/Release-iphoneos/Comps.app Payload/Comps.app
           ditto -c -k --keepParent Payload Comps-unsigned.ipa
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           retention-days: 14
           name: Comps-iPhone
           path: |
             Comps-unsigned.ipa
             iPhone.png
+            Dark.png
+            simulator.txt
+            failure.png

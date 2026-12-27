@@ -103,6 +103,30 @@ struct ScanMatch {
 }
 
 enum Recognizer {
+    private static let renderer = CIContext(options:[.cacheIntermediates:false])
+    static func straighten(_ image: CGImage) -> CGImage {
+        let rectangles = VNDetectRectanglesRequest()
+        rectangles.minimumAspectRatio = 0.58
+        rectangles.maximumAspectRatio = 0.84
+        rectangles.minimumConfidence = 0.72
+        rectangles.minimumSize = 0.46
+        rectangles.maximumObservations = 3
+        rectangles.quadratureTolerance = 22
+        do { try VNImageRequestHandler(cgImage:image,options:[:]).perform([rectangles]) }
+        catch { return image }
+        guard let card = rectangles.results?.max(by:{
+            $0.boundingBox.width * $0.boundingBox.height < $1.boundingBox.width * $1.boundingBox.height
+        }), card.boundingBox.height > card.boundingBox.width else { return image }
+        let source = CIImage(cgImage:image)
+        func corner(_ point: CGPoint) -> CIVector {
+            CIVector(x:point.x * source.extent.width,y:point.y * source.extent.height)
+        }
+        let flat = source.applyingFilter("CIPerspectiveCorrection",parameters:[
+            "inputTopLeft":corner(card.topLeft),"inputTopRight":corner(card.topRight),
+            "inputBottomLeft":corner(card.bottomLeft),"inputBottomRight":corner(card.bottomRight)
+        ])
+        return renderer.createCGImage(flat,from:flat.extent) ?? image
+    }
     static func identify(_ text: String, in catalog: Catalog) -> Int? {
         let raw = text.lowercased().replacingOccurrences(of:" / ",with:"/")
         let number = raw.range(of:#"[a-z]{0,3}[0-9]{1,4}\s*/\s*[a-z]{0,3}[0-9]{1,4}"#,options:.regularExpression)
@@ -111,7 +135,9 @@ enum Recognizer {
         let tokens = Set(simplified(text).split(separator:" ").map(String.init))
         var winner: Int?
         var best = 0
-        for id in catalog.order {
+        let candidates = stem.flatMap { catalog.numbers[$0] } ?? catalog.order
+        var tied = false
+        for id in candidates {
             guard let card = catalog.items[id],card.type == .en else { continue }
             let numberText = card.number.lowercased()
             if let stem, !numberText.hasPrefix(stem + "/") && numberText != stem { continue }
@@ -127,14 +153,15 @@ enum Recognizer {
             guard exact || (nameMatches && (stem != nil || setMatches)) else { continue }
             var score = (exact ? 42 : 9) + (setMatches ? 25 : 0) + (nameMatches ? 22 : 0) + matched * 3
             if card.set.contains("Jumbo") || card.set.contains("Prize Pack") { score -= 8 }
-            if score > best { winner = id; best = score }
+            if score > best { winner = id; best = score; tied = false }
+            else if score == best { tied = true }
         }
-        return winner
+        return tied ? nil : winner
     }
 
     static func read(_ bytes: Data, pockets: Int, catalog: Catalog) throws -> ScanMatch {
         let ci = CIImage(data:bytes,options:[.applyOrientationProperty:true])
-        guard let ci,let full = CIContext().createCGImage(ci,from:ci.extent) else { throw CocoaError(.fileReadCorruptFile) }
+        guard let ci,let full = renderer.createCGImage(ci,from:ci.extent) else { throw CocoaError(.fileReadCorruptFile) }
         let columns = pockets == 1 ? 1 : pockets == 4 ? 2 : 3
         let rows = pockets / columns
         let width = CGFloat(full.width)/CGFloat(columns),height = CGFloat(full.height)/CGFloat(rows)
@@ -149,9 +176,17 @@ enum Recognizer {
                 request.recognitionLanguages = ["en-US"]
                 request.usesLanguageCorrection = false
                 request.minimumTextHeight = 0.007
-                try VNImageRequestHandler(cgImage:image,options:[:]).perform([request])
+                let flat = straighten(image)
+                try VNImageRequestHandler(cgImage:flat,options:[:]).perform([request])
                 let rows = request.results?.compactMap { $0.topCandidates(1).first?.string } ?? []
-                return identify(rows.joined(separator:" "),in:catalog)
+                if let match = identify(rows.joined(separator:" "),in:catalog) { return match }
+                guard let bottom = flat.cropping(to:CGRect(x:0,y:CGFloat(flat.height)*0.76,width:CGFloat(flat.width),height:CGFloat(flat.height)*0.24)) else { return nil }
+                let footer = VNRecognizeTextRequest()
+                footer.recognitionLevel = .accurate
+                footer.usesLanguageCorrection = false
+                try VNImageRequestHandler(cgImage:bottom,options:[:]).perform([footer])
+                let extra = footer.results?.compactMap { $0.topCandidates(1).first?.string } ?? []
+                return identify((extra+rows).joined(separator:" "),in:catalog)
             }
             if let match { result.ids.append(match) } else { result.missed += 1 }
         }
