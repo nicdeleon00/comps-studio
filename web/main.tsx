@@ -186,7 +186,7 @@ function Importer() {
   )
 }
 function Preferences() {
-  const { book, save, all, date, refresh, status, notice } = useApp()
+  const { book, save, all, date, refresh, status, notice, info } = useApp()
   return (
     <>
       <h2>Settings</h2>
@@ -194,8 +194,15 @@ function Preferences() {
       <p>
         {all.length.toLocaleString()} products · {new Date(date).toLocaleDateString()} · {status}
       </p>
+      {info && (
+        <p>
+          Published {new Date(date).toLocaleString()} · Provider update{' '}
+          {new Date(info.providerAt).toLocaleString()} · {info.successful} of {info.sets} sets checked.{' '}
+          {info.carriedSets.length > 0 ? 'Unreachable sets keep their previous prices.' : ''}
+        </p>
+      )}
       <p>
-        USD market estimates from the Comps feed and{' '}
+        USD market estimates from{' '}
         <a href="https://openapi.tcgtracking.com/" target="_blank" rel="noreferrer">
           Open TCG API
         </a>
@@ -374,8 +381,8 @@ function App() {
     load(false)
       .then((data) => {
         set(data)
-        report('Bundled snapshot')
-        if (Date.now() - data.date > 86400000 && navigator.onLine) void refresh()
+        report(data.info ? 'Online' : 'Bundled snapshot')
+        if (!data.info && Date.now() - data.date > 86400000 && navigator.onLine) void refresh()
       })
       .catch(() => void refresh())
     const move = () => {
@@ -486,6 +493,14 @@ function App() {
         </div>
       </header>
       <main className="shell">
+        {Date.now() - market.date > 36 * 3600000 && (
+          <p role="status">
+            Showing saved prices from {new Date(market.date).toLocaleDateString()}.{' '}
+            <button className="link" onClick={refresh}>
+              Check for updates
+            </button>
+          </p>
+        )}
         {damaged.current && (
           <p role="alert">
             Your local library could not be read. Editing is paused. Check browser storage or restore a backup

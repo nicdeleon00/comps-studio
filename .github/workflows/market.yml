@@ -1,0 +1,41 @@
+name: Publish market
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 19 * * *'
+  push:
+    branches: [main]
+    paths: ['web/**', 'public/**', 'tools/provider.mjs', 'tools/publish.mjs', 'index.html', 'package*.json', '.github/workflows/market.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: studio-market
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && github.repository == 'nicdeleon00/comps-studio'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - run: npm run build
+      - name: Refresh, validate, stage and publish market
+        env:
+          STUDIO_PUBLISH_KEY: ${{ secrets.STUDIO_PUBLISH_KEY }}
+        run: node --max-old-space-size=4800 tools/publish.mjs
+      - name: Report last successful publication
+        if: always()
+        run: |
+          echo "### Latest public feed" >> "$GITHUB_STEP_SUMMARY"
+          curl --max-time 20 -fsS https://comps-studio.keenwave262144.chatgpt.site/feed/status.json | jq . >> "$GITHUB_STEP_SUMMARY" || true

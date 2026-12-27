@@ -8,7 +8,7 @@
     "build": "tsc --noEmit && vite build --base ./",
     "portable": "npm run build && node tools/portable.mjs",
     "preview": "vite preview --host 127.0.0.1",
-    "refresh": "node tools/refresh.mjs",
+    "refresh": "node --max-old-space-size=4800 tools/publish.mjs --dry-run",
     "test": "node --experimental-strip-types --test tests/*.test.mjs"
   },
   "dependencies": {
@@ -25,3 +25,4 @@
     "vite": "^7.2.2"
   }
 }
+
