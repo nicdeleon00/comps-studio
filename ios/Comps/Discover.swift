@@ -1,4 +1,5 @@
 import SwiftUI
+import SafariServices
 
 private struct Stripes: View {
     var body: some View {
@@ -80,6 +81,7 @@ struct Spotlight: View {
 }
 
 struct DiscoverScreen: View {
+    @State private var stockOpen = false
     @EnvironmentObject private var store: Store
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var channel = Channel.en
@@ -166,6 +168,8 @@ struct DiscoverScreen: View {
                     Button(expanded ? "Show fewer" : "View all movers") { expanded.toggle() }.font(.subheadline.bold())
                 }.padding(.horizontal)
                 VStack(alignment:.leading,spacing:14) {
+                    Button { stockOpen = true } label: { SectionTitle("Dollar General · 76134","storefront") }
+                        .sheet(isPresented:$stockOpen) { StockSheet().ignoresSafeArea() }
                     NavigationLink { SetsScreen() } label: { SectionTitle("Set library","square.grid.2x2") }
                     NavigationLink { TradeScreen() } label: { SectionTitle("Trade desk","arrow.left.arrow.right") }
                     Divider()
@@ -267,4 +271,11 @@ struct SetDetail: View {
             }
         }
     }
+}
+
+private struct StockSheet:UIViewControllerRepresentable {
+    func makeUIViewController(context:Context) -> SFSafariViewController {
+        SFSafariViewController(url:URL(string:"https://comps-studio.keenwave262144.chatgpt.site/#stock")!)
+    }
+    func updateUIViewController(_ uiViewController:SFSafariViewController, context:Context) {}
 }
