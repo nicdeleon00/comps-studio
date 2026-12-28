@@ -1,7 +1,8 @@
 name: Fort Worth inventory
 on:
   schedule:
-    - cron: '41 * * * *'
+    # Retry opportunities when GitHub delays or drops a scheduled start.
+    - cron: '11,26,41,56 * * * *'
   workflow_dispatch:
   push:
     branches: [main]
@@ -17,14 +18,35 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
+      - name: Check whether an hourly sample is due
+        id: due
+        env:
+          TRIGGER: ${{ github.event_name }}
+        run: |
+          node --input-type=module <<'JS'
+          import {appendFileSync} from 'node:fs'
+          let due=true
+          if(process.env.TRIGGER==='schedule'){
+            const r=await fetch('https://comps-studio.keenwave262144.chatgpt.site/feed/stock.json',{signal:AbortSignal.timeout(15000)})
+            if(r.ok){
+              const {at}=await r.json()
+              due=!at||Date.now()-at>=55*60000
+            }
+          }
+          appendFileSync(process.env.GITHUB_OUTPUT,'poll='+due+'\n')
+          JS
       - uses: actions/checkout@v6
+        if: steps.due.outputs.poll == 'true'
         with:
           persist-credentials: false
       - uses: actions/setup-node@v6
+        if: steps.due.outputs.poll == 'true'
         with:
           node-version: 24
       - run: node --test tests/stock.test.mjs
+        if: steps.due.outputs.poll == 'true'
       - run: node tools/stock.mjs --publish
+        if: steps.due.outputs.poll == 'true'
         env:
           STUDIO_PUBLISH_KEY: ${{ secrets.STUDIO_PUBLISH_KEY }}
           APNS_KEY_ID: ${{ secrets.APNS_KEY_ID }}
