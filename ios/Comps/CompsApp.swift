@@ -37,6 +37,7 @@ struct CompsApp: App {
                 }
             }
             .environmentObject(store)
+            .preferredColorScheme(store.book.theme == "dark" ? .dark : store.book.theme == "light" ? .light : nil)
             .tint(.ember)
             .task {
                 await store.start()

@@ -192,8 +192,10 @@ struct SetsScreen: View {
     @State private var search = ""
     var body: some View {
         let owned = Set(store.book.lots.map { $0.product })
+        let pins = Set(store.book.pins ?? [])
+        let covers = ranked(owned,pins)
         List {
-            ForEach(store.catalog.covers,id:\.self) { id in
+            ForEach(covers,id:\.self) { id in
                 if let card = store.catalog.items[id], search.isEmpty || (card.set + card.code).localizedCaseInsensitiveContains(search) {
                     let ids = (store.catalog.sets[card.setID] ?? []).filter { store.catalog.items[$0]?.type != .sealed }
                     let count = ids.filter { owned.contains($0) }.count
@@ -201,15 +203,33 @@ struct SetsScreen: View {
                         HStack(spacing:16) {
                             Art(item:card).frame(width:47).rotationEffect(.degrees(-6))
                             VStack(alignment:.leading,spacing:6) {
-                                Text(card.set).font(.headline)
+                                HStack {
+                                    Text(card.set).font(.headline)
+                                    if pins.contains(card.setID) { Image(systemName:"pin.fill").foregroundStyle(Color.ember) }
+                                }
                                 ProgressView(value:Double(count),total:Double(max(1,ids.count)))
                                 Text("\(card.type == .ja ? "JP" : "EN") · \(count) of \(ids.count)").font(.caption).foregroundStyle(.secondary)
                             }
                         }.padding(.vertical,6)
+                    }.swipeActions(edge:.leading) {
+                        Button(pins.contains(card.setID) ? "Unpin" : "Pin",systemImage:"pin") {
+                            _ = store.change { $0.togglePin(card.setID) }
+                        }.tint(Color.ember)
                     }
                 }
             }
         }.searchable(text:$search,prompt:"Set or abbreviation").navigationTitle("Set library")
+    }
+
+    private func ranked(_ owned:Set<Int>,_ pins:Set<String>) -> [Int] {
+        var scores:[Int:Double] = [:]
+        for id in store.catalog.covers {
+            guard let card = store.catalog.items[id] else { continue }
+            let ids = (store.catalog.sets[card.setID] ?? []).filter { store.catalog.items[$0]?.type != .sealed }
+            let fraction = Double(ids.filter { owned.contains($0) }.count) / Double(max(1,ids.count))
+            scores[id] = fraction + (pins.contains(card.setID) ? 2 : 0)
+        }
+        return store.catalog.covers.sorted { scores[$0,default:0] > scores[$1,default:0] }
     }
 }
 
@@ -233,12 +253,18 @@ struct SetDetail: View {
                 if groups[selection].isEmpty { ContentUnavailableView("No products here",systemImage:"square.grid.2x2") }
                 LazyVGrid(columns:[GridItem(.adaptive(minimum:132),spacing:14)],spacing:20) {
                     ForEach(groups[selection]) { item in
-                        ChaseTile(item:item).overlay(alignment:.topTrailing) {
+                        ChaseTile(item:item).saturation(item.type == .sealed || owned.contains(item.id) ? 1 : 0).opacity(item.type == .sealed || owned.contains(item.id) ? 1 : 0.58).overlay(alignment:.topTrailing) {
                             if owned.contains(item.id) { Image(systemName:"checkmark.circle.fill").symbolRenderingMode(.palette).foregroundStyle(.white,Color.gain).padding(6) }
                         }
                     }
                 }
             }.padding()
         }.navigationTitle(cover.set).navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            let pinned = store.book.pins?.contains(cover.setID) == true
+            Button(pinned ? "Unpin set" : "Pin set",systemImage:pinned ? "pin.slash" : "pin") {
+                _ = store.change { $0.togglePin(cover.setID) }
+            }
+        }
     }
 }

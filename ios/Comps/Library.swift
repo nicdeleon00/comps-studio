@@ -39,6 +39,14 @@ struct Sale: Codable, Identifiable {
 struct Book: Codable {
     var version = 1
     var still:Bool?
+    var pins:[String]?
+    var theme:String?
+    mutating func togglePin(_ id:String) {
+        var saved = pins ?? []
+        if saved.contains(id) { saved.removeAll { $0 == id } }
+        else { saved.append(id) }
+        pins = saved
+    }
     var lots: [Lot] = []
     var watch: [String:Int] = [:]
     var sales: [Sale] = []
