@@ -24,7 +24,7 @@ type Swap = {
 }
 type Snapshot = { rev: number; code: string; book: Book; shared: string[]; friends: Friend[]; trades: Swap[] }
 type State = { session: Session; snap: Snapshot; pending?: string; conflict?: Snapshot }
-export const canRegister = false
+export const canRegister = true
 async function post(path: string, body: unknown, token?: string) {
   const response = await fetch(base + path, {
     method: 'POST',
@@ -134,13 +134,15 @@ export function useCloud() {
     lock.current = true
     issue('')
     try {
-      if (register) {
-        if (!canRegister) throw Error('Registration is paused.')
-        await post('/auth/v1/signup', { email, password })
+      if (register && !canRegister) throw Error('Registration is paused.')
+      const session: Session = await post(
+        register ? '/auth/v1/signup' : '/auth/v1/token?grant_type=password',
+        { email, password },
+      )
+      if (register && !session?.access_token) {
         issue('Confirm your email, then sign in.')
         return
       }
-      const session: Session = await post('/auth/v1/token?grant_type=password', { email, password })
       const snap = await rpc(session, 'read')
       if (current.current?.pending) {
         if (current.current.session.user.id !== session.user.id)

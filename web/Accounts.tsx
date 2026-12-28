@@ -9,7 +9,7 @@ import './accounts.css'
 export function Accounts({ cloud, local }: { cloud: Cloud; local: Book }) {
   const { products, notice } = useApp()
   const { value, busy, login, error, run } = cloud
-  const [register, toggle] = useState(false),
+  const [register, toggle] = useState(() => new URLSearchParams(location.search).get('join') === '1'),
     [code, enter] = useState(''),
     [give, pick] = useState(''),
     [take, want] = useState('')
@@ -22,8 +22,9 @@ export function Accounts({ cloud, local }: { cloud: Cloud; local: Book }) {
           <h2>{register ? 'Join Comps' : 'Collector sign-in'}</h2>
         </div>
         <p>
-          Your local collection stays separate. Sign in to sync your private library and share selected
-          binders.
+          {register
+            ? 'Use your own email and save your password. During this ten-member trial we skip email verification and can’t send reset links.'
+            : 'Your local collection stays separate. Sign in to sync your private library and share selected binders.'}
         </p>
         <form
           onSubmit={(e) => {
@@ -37,7 +38,7 @@ export function Accounts({ cloud, local }: { cloud: Cloud; local: Book }) {
             <input name="email" type="email" autoComplete="email" required />
           </label>
           <label>
-            Password
+            {register ? 'Password · 12 characters minimum' : 'Password'}
             <input
               name="password"
               type="password"
@@ -51,7 +52,7 @@ export function Accounts({ cloud, local }: { cloud: Cloud; local: Book }) {
           </button>
         </form>
         {canRegister ? (
-          <button className="link" onClick={() => toggle(!register)}>
+          <button className="link" disabled={busy} onClick={() => toggle(!register)}>
             {register ? 'Already a member?' : 'Create an account'}
           </button>
         ) : (
@@ -354,7 +355,7 @@ export function Accounts({ cloud, local }: { cloud: Cloud; local: Book }) {
           </div>
         </div>
       ))}
-      <button className="secondary" disabled={disabled} onClick={cloud.logout}>
+      <button className="secondary" disabled={disabled} onClick={()=>{toggle(false);cloud.logout()}}>
         Sign out
       </button>
     </section>

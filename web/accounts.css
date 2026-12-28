@@ -106,3 +106,28 @@
 .members [role='alert'] {
   color: var(--red);
 }
+.nav .accountAccess {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+  font-weight: 650;
+  color: var(--ink);
+  padding: 5px 0;
+}
+.nav .accountAccess:hover {
+  color: var(--orange);
+}
+@media (max-width: 1190px) {
+  .nav .accountAccess span {
+    display: none;
+  }
+}
+@media (max-width: 390px) {
+  .nav.shell {
+    gap: 7px;
+  }
+  .nav .brand {
+    margin-right: 0;
+  }
+}

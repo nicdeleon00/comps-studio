@@ -38,7 +38,7 @@ try {
           headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' },
         })
       if (req.method() === 'OPTIONS') return reply({})
-      if (url.pathname === '/auth/v1/token')
+      if (url.pathname === '/auth/v1/token' || url.pathname === '/auth/v1/signup')
         return reply({
           user: { id: users[n], email: 'demo' + n + '@example.invalid' },
           access_token: users[n],
@@ -57,9 +57,10 @@ try {
     await page.goto('http://localhost/')
     await page.getByTitle('Settings').click()
     await page.getByText('Collector sign-in').click()
+    if (n === 1) await page.getByRole('button', { name: 'Create an account' }).click()
     await page.getByLabel('Email').fill('demo' + n + '@example.invalid')
     await page.getByLabel('Password').fill('not-a-credential')
-    await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+    await page.getByRole('button', { name: n === 1 ? 'Create account' : 'Sign in', exact: true }).click()
     await page.locator('.codeSlip').waitFor()
     return page
   }

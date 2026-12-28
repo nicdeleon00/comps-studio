@@ -10,6 +10,7 @@ import {
   Star,
   ArrowLeftRight,
   Bell,
+  CircleUserRound,
   Settings,
   RefreshCw,
   Download,
@@ -380,7 +381,9 @@ function App() {
   const [market, set] = useState<Market>(),
     [status, report] = useState('Loading')
   const [route, routeTo] = useState(readRoute),
-    [overlay, panel] = useState<Panel>(null),
+    [overlay, panel] = useState<Panel>(() =>
+      new URLSearchParams(location.search).get('join') === '1' ? 'account' : null,
+    ),
     [lot, edit] = useState<Lot | null>(null)
   const [toast, notice] = useState(''),
     [offers, setOffers] = useState([blank(), blank()])
@@ -561,6 +564,15 @@ function App() {
           </button>
           <button title="Settings" className="plain" onClick={() => panel('settings')}>
             <Settings size={20} />
+          </button>
+          <button
+            className="accountAccess"
+            aria-label={cloud.value ? 'My account' : 'Sign in or register'}
+            title={cloud.value ? 'My account' : 'Sign in or register'}
+            onClick={() => panel('account')}
+          >
+            <CircleUserRound size={20} />
+            <span>{cloud.value ? 'Account' : 'Sign in'}</span>
           </button>
         </div>
       </header>
