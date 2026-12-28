@@ -103,6 +103,49 @@ struct ScanMatch {
 }
 
 enum Recognizer {
+    // Use spatial colour and contrast when foil or lettering confuses text recognition.
+    private static func signature(_ image: CGImage) -> [Float]? {
+        let w = 12, h = 16
+        var rgb = [UInt8](repeating:0,count:w*h*4)
+        let ok = rgb.withUnsafeMutableBytes { bytes -> Bool in
+            guard let context = CGContext(data:bytes.baseAddress,width:w,height:h,bitsPerComponent:8,
+                bytesPerRow:w*4,space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:CGImageAlphaInfo.noneSkipLast.rawValue) else { return false }
+            context.interpolationQuality = .high
+            context.draw(image,in:CGRect(x:0,y:0,width:CGFloat(w),height:CGFloat(h)))
+            return true
+        }
+        guard ok else { return nil }
+        let values = rgb.indices.filter { $0 % 4 != 3 }.map { Float(rgb[$0]) }
+        let mean = values.reduce(0,+) / Float(values.count)
+        let centered = values.map { $0 - mean }
+        let norm = centered.reduce(Float(0)) { $0 + $1 * $1 }.squareRoot()
+        guard norm > 250 else { return nil }
+        return centered.map { $0 / norm }
+    }
+    private static let gallery: [Int:[Float]] = {
+        var gallery = [Int:[Float]]()
+        for url in Bundle.main.urls(forResourcesWithExtension:"jpg",subdirectory:"art") ?? [] {
+            autoreleasepool {
+                guard let id = Int(url.deletingPathExtension().lastPathComponent),
+                      let source = CGImageSourceCreateWithURL(url as CFURL,nil),
+                      let image = CGImageSourceCreateImageAtIndex(source,0,nil) else { return }
+                gallery[id] = signature(image)
+            }
+        }
+        return gallery
+    }()
+    private static func artwork(_ image: CGImage, catalog: Catalog) -> Int? {
+        guard let query = signature(image) else { return nil }
+        var best: Float = 0, second: Float = 0
+        var winner: Int?
+        for (id,ref) in gallery where catalog.items[id]?.type != .sealed {
+            var similarity: Float = 0
+            for i in ref.indices { similarity += ref[i] * query[i] }
+            if similarity > best { second = best; best = similarity; winner = id }
+            else { second = max(second,similarity) }
+        }
+        return best >= 0.88 && best - second >= 0.085 ? winner : nil
+    }
     private static let renderer = CIContext(options:[.cacheIntermediates:false])
     static func straighten(_ image: CGImage) -> CGImage {
         let rectangles = VNDetectRectanglesRequest()
@@ -177,6 +220,7 @@ enum Recognizer {
                 request.usesLanguageCorrection = false
                 request.minimumTextHeight = 0.007
                 let flat = straighten(image)
+                if let match = artwork(flat,catalog:catalog) ?? artwork(image,catalog:catalog) { return match }
                 try VNImageRequestHandler(cgImage:flat,options:[:]).perform([request])
                 let rows = request.results?.compactMap { $0.topCandidates(1).first?.string } ?? []
                 if let match = identify(rows.joined(separator:" "),in:catalog) { return match }

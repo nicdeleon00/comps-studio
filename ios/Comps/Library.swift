@@ -124,7 +124,8 @@ struct Backup: FileDocument {
                 let sample = catalog
                 let recognized = await Task.detached {
                     var matches = 0
-                    for id in [517045,590027,246723,534919] {
+                    let ids = sample.picks[.en,default:[]] + sample.picks[.ja,default:[]]
+                    for id in ids {
                         guard let url = Bundle.main.url(forResource:String(id),withExtension:"jpg",subdirectory:"art"),
                               let bytes = try? Data(contentsOf:url),
                               let scan = try? Recognizer.read(bytes,pockets:1,catalog:sample) else { continue }
@@ -132,7 +133,7 @@ struct Backup: FileDocument {
                     }
                     return matches
                 }.value
-                test.append("Vision matched \(recognized) of 4 bundled reference images")
+                test.append("Scanner matched \(recognized) of \(sample.picks[.en,default:[]].count + sample.picks[.ja,default:[]].count) bundled reference images")
                 try Data(test.joined(separator:"\n").utf8).write(to:URL.documentsDirectory.appending(path:"smoke-ok"))
                 return
             }
