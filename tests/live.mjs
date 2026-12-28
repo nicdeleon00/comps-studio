@@ -51,6 +51,17 @@ try {
   await page.getByText('Reset to 76134', { exact: true }).waitFor()
   assert.match(await page.locator('.shops article h3').first().innerText(), /Sycamore/)
   assert.equal(await page.locator('.shops article').count(), stock.stores.length)
+  await page.locator('.storeLink').first().click()
+  await page.locator('.stockLine').waitFor()
+  await page.getByLabel('Product', { exact: true }).selectOption({ index: 1 })
+  await page.getByRole('button', { name: '← Local stock' }).click()
+  const area = async (miles) =>
+    (await page.request.get(origin + '/stock/area?zip=75001&miles=' + miles)).json()
+  const small = await area(10),
+    large = await area(25)
+  assert(small.stores.length && large.stores.length > small.stores.length)
+  assert(small.stores.every((s) => s.distance <= 10))
+  assert(large.stores.every((s) => s.distance <= 25))
   await page.getByText('Restocks', { exact: true }).click()
   assert.equal(await page.locator('.reading:not([data-status="Likely restock"])').count(), 0)
   await page.locator('nav a[href="#discover"]').click()
