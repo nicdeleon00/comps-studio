@@ -1,0 +1,26 @@
+name: Check IPA signing
+on:
+  push:
+    branches: [studio/ipa-check]
+    paths: ['tools/package-ios.sh', '.github/workflows/repackage.yml']
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: macos-26-intel
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check original device archive and re-sign a copy
+        run: |
+          curl -fLsS --retry 2 -o original.ipa https://github.com/nicdeleon00/comps-studio/releases/download/ios-test-52285894461/Comps-Studio-unsigned.ipa
+          echo 'b245465e1eb211a05c641da7a91372982ef1ccef6cef642d91d918577cf73d7b  original.ipa' | shasum -a 256 -c -
+          unzip -q original.ipa
+          bash tools/package-ios.sh
+      - uses: actions/upload-artifact@v6
+        with:
+          name: IPA-check
+          path: Comps-Studio.ipa
+          if-no-files-found: error
