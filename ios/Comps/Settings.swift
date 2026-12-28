@@ -13,6 +13,13 @@ struct SettingsScreen: View {
     var body: some View {
         NavigationStack {
             Form {
+                Picker("Appearance",selection:Binding(get:{store.book.theme ?? "system"},set:{ value in
+                    _ = store.change { $0.theme = value }
+                })) {
+                    Text("System").tag("system")
+                    Text("Light").tag("light")
+                    Text("Dark").tag("dark")
+                }
                 Section {
                     NavigationLink { AccountScreen() } label: {
                         Label("Account & friends",systemImage:"person.2")
