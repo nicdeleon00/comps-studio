@@ -214,15 +214,15 @@ function Importer() {
   )
 }
 const ipaURL =
-  'https://github.com/nicdeleon00/comps-studio/releases/download/ios-test-52285894461/Comps-Studio-unsigned.ipa'
+  'https://github.com/nicdeleon00/comps-studio/releases/download/ios-test-52367862214/Comps-Studio.ipa'
 function IPhoneDownload({ full = false }: { full?: boolean }) {
   return (
     <a
       className="ipaDownload"
       href={ipaURL}
-      download="Comps-Studio-unsigned.ipa"
-      title="Download unsigned iPhone IPA · Signing required"
-      aria-label="Download unsigned iPhone IPA"
+      download="Comps-Studio.ipa"
+      title="Download iPhone test IPA · Signing required"
+      aria-label="Download iPhone test IPA"
     >
       <Download size={15} aria-hidden="true" />
       {full ? 'Download iPhone IPA' : 'IPA'}
@@ -246,7 +246,7 @@ function Preferences() {
       />
       <div className="ipaNote">
         <IPhoneDownload full />
-        <small>11.9 MB · Test build · Requires signing before installation.</small>
+        <small>11.9 MB · Re-sign this test build before installation.</small>
       </div>
       <h3 className="block">Market data</h3>
       <p>

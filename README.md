@@ -45,7 +45,7 @@ Use a friend code to request access. Approved friends can see all binders you ex
 The native target is **Comps Studio** (`com.comps.studio`, iPhone, iOS 17+). It uses SwiftUI, Swift Charts, AVFoundation and Apple Vision. No third-party Swift packages are required.
 
 - **Mac**. Keep `ios/` and `public/` beside one another. Open [Comps.xcodeproj](ios/Comps.xcodeproj) in Xcode, select the Comps scheme and choose an iPhone simulator. For a real phone select your own signing team, set a unique bundle identifier if necessary, then run the target.
-- **Windows with access to GitHub Actions**. The included [workflow](.github/workflows/verify.yml) runs on a remote Mac. Use **Actions → Build Comps → Run workflow**. Its iPhone job builds a simulator app, checks product lookup, OCR matching, money, sales and backup logic, captures a screenshot and packages an unsigned device IPA. The IPA requires your own signing or sideloading process.
+- **Windows with access to GitHub Actions**. The included [workflow](.github/workflows/verify.yml) runs on a remote Mac. Use **Actions → Build Comps → Run workflow**. Its iPhone job builds a simulator app, checks product lookup, OCR matching, money, sales and backup logic, captures a screenshot and packages a device IPA with an ad hoc signature and verifies that a copy can be re-signed. The IPA requires your own signing or sideloading process.
 - **Local Mac command**. From the project root, run the following to compile for the simulator.
 
 ```sh
@@ -98,7 +98,7 @@ The home screen is [web/Discover.tsx](web/Discover.tsx) and [ios/Comps/Discover.
 
 The local build passed 16 tests and Chromium checks against the standalone and static builds. The social test uses two isolated browser contexts, simulated identities and the same SQL procedures in a disposable PostgreSQL instance. The live test requires internet access. It checks the comparison API, history, movers, six viewport widths and saved prices during a simulated outage. The daily health check also compares every mover with its published history.
 
-Remote Xcode runs compile the iPhone and simulator targets and exercise reference images, library operations, and the live feed. A real device is still required to verify camera handling, glare and haptics. The IPA is unsigned.
+Remote Xcode runs compile the iPhone and simulator targets and exercise reference images, library operations, and the live feed. A real device is still required to verify camera handling, glare and haptics. The IPA needs a provisioning profile and your own signing identity before installation.
 
 [The verified Xcode run](https://github.com/nicdeleon00/comps-studio/actions/runs/52255481903) reopened 59,282 live products from disk. On bundled reference images the scanner recognized 11 of 12 English cards and 5 of 8 Japanese cards. Four were missed and zero returned the wrong ID. This test does not measure camera accuracy. The artwork matcher only covers bundled card images, and the text fallback reads English. Always check the language, collector number and printing before saving. Unread pockets retain their positions during review.
 
@@ -112,4 +112,4 @@ A first observation or long gap establishes a baseline. Two consecutive elevated
 
 ## iPhone testing
 
-The website links to a versioned unsigned GitHub prerelease. Only change ipaURL after verifying the device archive and release checksum. Users must sign the IPA before installation. For push delivery configure Push Notifications for the signed com.comps.studio app, with development APNs for Debug and production APNs for distributed Release builds. Store the Apple team ID, key ID and multiline private key in GitHub Actions secrets APNS_TEAM_ID, APNS_KEY_ID and APNS_KEY. Never commit the key. Run Fort Worth inventory again to refresh the readiness flag, then test on a signed device. The app saves one device per account. Alerts follow selected store IDs until updated or disabled.
+The website links to a versioned GitHub prerelease with a replaceable ad hoc signature. Only change ipaURL after verifying the device archive and release checksum. Users must sign the IPA before installation. For push delivery configure Push Notifications for the signed com.comps.studio app, with development APNs for Debug and production APNs for distributed Release builds. Store the Apple team ID, key ID and multiline private key in GitHub Actions secrets APNS_TEAM_ID, APNS_KEY_ID and APNS_KEY. Never commit the key. Run Fort Worth inventory again to refresh the readiness flag, then test on a signed device. The app saves one device per account. Alerts follow selected store IDs until updated or disabled.

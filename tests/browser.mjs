@@ -22,6 +22,9 @@ try {
   })
   await page.goto(portable ? pathToFileURL('Comps.html').href : 'http://localhost/')
   await page.waitForSelector('.hero')
+  const ipa = page.locator('header .ipaDownload')
+  assert.equal(await ipa.getAttribute('download'), 'Comps-Studio.ipa')
+  assert((await ipa.getAttribute('href')).endsWith('/Comps-Studio.ipa'))
   await page.evaluate(() => document.fonts.ready)
   const snap = async (name, width, height) => {
     await page.setViewportSize({ width, height })
