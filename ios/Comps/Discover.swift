@@ -297,6 +297,7 @@ private struct Inventory: Decodable {
     }
     struct Product:Decodable,Identifiable {
         let upc,name:String
+        let history:[[Double]]?
         let state:Reading?
         var id:String {upc}
         var label:String {
@@ -433,41 +434,96 @@ private struct StockSheet:View {
     @StateObject private var location=StoreLocation()
     @State private var snapshot:Inventory?
     @State private var errorText=""
-    @State private var radius=5
+    @State private var radius=10
+    @State private var input="76134"
+    @State private var zip="76134"
+    @State private var center:CLLocation?
+    @State private var areaLabel="Fort Worth"
+    @State private var searching=false
+    @State private var queryID=UUID()
+    @State private var limit=6
+    @State private var more=false
+    @State private var partial=false
     @State private var days=7
     @State private var storeID=0
     @State private var onlyRises=false
     private func miles(_ shop:Inventory.Shop)->Double {
-        let origin=location.point ?? CLLocation(latitude:32.65,longitude:-97.34)
+        let origin=location.point ?? center ?? CLLocation(latitude:32.6469,longitude:-97.3325)
         return origin.distance(from:CLLocation(latitude:shop.lat,longitude:shop.lon))/1609.344
     }
+    private func search(_ value:String) async {
+        guard value.range(of:"^[0-9]{5}$",options:.regularExpression) != nil else {errorText="Enter a five-digit ZIP code.";return}
+        let token=UUID()
+        queryID=token
+        searching=true
+        errorText=""
+        defer {if token==queryID {searching=false}}
+        do {
+            let url=URL(string:stockHost+"/stock/area?zip="+value+"&miles=25")!
+            let (data,response)=try await URLSession.shared.data(for:URLRequest(url:url,timeoutInterval:65))
+            if (response as? HTTPURLResponse)?.statusCode==400 {throw URLError(.badURL)}
+            let area=try JSONDecoder().decode(DGArea.self,from:data)
+            if token != queryID{return}
+            let all=area.stores
+            let count=value==zip ? limit : 6
+            var shops:[Inventory.Shop]=[]
+            var events:[Inventory.Event]=[]
+            for entry in all.prefix(count) {
+                if token != queryID || Task.isCancelled{return}
+                if let result=try? await DGResult.load(entry.id,zip:value){
+                    shops.append(result.shop);events+=result.events
+                }
+            }
+            if token != queryID{return}
+            if shops.isEmpty && !all.isEmpty {throw URLError(.cannotLoadFromNetwork)}
+            let stamp=shops.flatMap{$0.items}.compactMap{$0.state?.at}.max() ?? Date().timeIntervalSince1970*1000
+            snapshot=Inventory(at:stamp,stores:shops,pushReady:nil,events:events)
+            center=CLLocation(latitude:area.lat,longitude:area.lon)
+            location.point=nil
+            zip=value;input=value;areaLabel=area.city+", "+area.state
+            partial=area.partial || shops.count<min(count,all.count)
+            limit=count;more=all.count>count
+            storeID=0
+        } catch { if token==queryID {errorText="Couldn’t load that ZIP. Check it and try again."} }
+    }
     private func refresh() async {
+        if searching{return}
+        if center != nil {await search(zip);return}
+        let token=queryID
         do {
             let data=try await Catalog.download(stockHost+"/feed/stock.json")
-            snapshot=try JSONDecoder().decode(Inventory.self,from:data)
-            errorText=""
+            if token==queryID {snapshot=try JSONDecoder().decode(Inventory.self,from:data);errorText=""}
         } catch {errorText="Couldn’t update inventory. Pull down to retry."}
     }
     var body:some View {
         NavigationStack {
             List {
+                Section {
+                    HStack {
+                        TextField("ZIP code",text:$input).keyboardType(.numberPad)
+                        Button("Search"){Task{await search(input)}}.disabled(searching)
+                    }
+                    if searching {ProgressView("Checking stores…")}
+                    if partial {Text("Showing available stores. Some locations may be missing.").font(.caption)}
+                }
                 if !errorText.isEmpty {Text(errorText)}
                 if let data=snapshot {
                     let shops=data.stores.sorted{miles($0)<miles($1)}
                     Section {
                         HStack {
-                            Label(location.point == nil ? "76134" : "Your area",systemImage:"storefront")
+                            Label(location.point == nil ? zip : "Your area",systemImage:"storefront")
                             Spacer()
                             Button(location.point == nil ? "Near me" : "Reset"){location.locate()}
                         }
                         if !location.issue.isEmpty {Text(location.issue)}
                         Picker("Distance",selection:$radius) {
-                            ForEach([2,5,10,25],id:\.self) { r in Text("\(r) mi").tag(r) }
+                            ForEach([10,25],id:\.self) { r in Text("\(r) mi").tag(r) }
                         }.pickerStyle(.segmented)
-                    } header:{Text("Dollar General · Fort Worth")} footer:{
+                    } header:{Text("Dollar General · "+areaLabel)} footer:{
                         Text("Checked \(Date(timeIntervalSince1970:data.at/1000).formatted(date:.abbreviated,time:.shortened)) · Hourly")
                     }
                     let nearby=shops.filter{miles($0)<=Double(radius)}
+                    if more { Button("Load more stores"){limit+=6;Task{await search(zip)}}.disabled(searching) }
                     if nearby.isEmpty { Text("No tracked stores in range. Try a wider area or reset to 76134.") }
                     else {
                         notifications(data,nearby.map{$0.id})
@@ -551,6 +607,99 @@ private struct StockSheet:View {
                     Text(item.label=="Stale" ? "—" : String(item.state?.count ?? 0)).font(.title3.bold()).monospacedDigit()
                 }
             }
-        } header:{Text("\(shop.address) · \(miles(shop),specifier:"%.1f") mi")}
+        } header:{
+            NavigationLink {StockTrend(shop:shop,zip:zip)} label:{
+                Label("\(shop.address) · \(miles(shop),specifier:"%.1f") mi",systemImage:"chart.xyaxis.line")
+            }.textCase(nil)
+        }
+    }
+}
+
+private struct DGArea:Decodable {
+    let city,state:String
+    let lat,lon:Double
+    let partial:Bool
+    let stores:[Entry]
+    struct Entry:Decodable {let id:Int; let distance:Double}
+}
+private struct DGResult:Decodable {
+    let shop:Inventory.Shop
+    let events:[Inventory.Event]
+    static func load(_ id:Int,zip:String) async throws -> DGResult {
+        let url=stockHost+"/stock/store?zip="+zip+"&id="+String(id)
+        let data=try await Catalog.download(url)
+        return try JSONDecoder().decode(DGResult.self,from:data)
+    }
+}
+private struct StockTrend:View {
+    let shop:Inventory.Shop
+    let zip:String
+    @State private var result:DGResult?
+    @State private var selected=""
+    @State private var period=7
+    @State private var failed=false
+    struct Point:Identifiable {
+        let id:Date
+        let count:Int
+        let group:Int
+    }
+    private func series(_ item:Inventory.Product)->[Point] {
+        var group=0
+        var previous=Date.distantPast
+        var list:[Point]=[]
+        for pair in item.history ?? [] where pair.count==2 {
+            let date=Date(timeIntervalSince1970:pair[0]/1000)
+            if date.timeIntervalSinceNow < -Double(period)*86400 {continue}
+            if date.timeIntervalSince(previous)>14400 {group+=1}
+            list.append(Point(id:date,count:Int(pair[1]),group:group))
+            previous=date
+        }
+        return list
+    }
+    private func load() async {
+        do {result=try await DGResult.load(shop.id,zip:zip);failed=false}
+        catch {failed=true}
+    }
+    var body:some View {
+        List {
+            if failed {Text("Couldn’t refresh store history. Pull down to retry.")}
+            if let result {
+                Section("Inventory history") {
+                    Picker("Product",selection:$selected) {
+                        ForEach(result.shop.items){i in Text(i.name).tag(i.upc)}
+                    }
+                    Picker("Range",selection:$period){
+                        Text("24H").tag(1);Text("7D").tag(7);Text("14D").tag(14)
+                    }.pickerStyle(.segmented)
+                    if let item=result.shop.items.first(where:{$0.upc==selected}) {
+                        let points=series(item)
+                        if let last=points.last {
+                            Text("\(last.count) reported").font(.title.bold())
+                            Text(last.id.formatted()).font(.caption).foregroundStyle(.secondary)
+                            Chart(points) { p in
+                                LineMark(x:.value("Checked",p.id),y:.value("Count",p.count),series:.value("Run",p.group))
+                                    .interpolationMethod(.stepEnd).foregroundStyle(Color.ember)
+                                PointMark(x:.value("Checked",p.id),y:.value("Count",p.count))
+                                    .symbolSize(16).foregroundStyle(Color.ember)
+                            }
+                            .chartXScale(domain:Date().addingTimeInterval(-Double(period)*86400)...Date())
+                            .chartYScale(domain:0...max(2,points.map{$0.count}.max() ?? 0))
+                            .frame(height:190)
+                            Text("\(points.count) checks since \(points[0].id.formatted()). Gaps over four hours are left blank.").font(.caption)
+                        } else {Text("No readings in this period.")}
+                    }
+                }
+                Section("Likely restocks · Last 30 days"){
+                    let recent=result.events.filter{Date().timeIntervalSince1970-$0.at/1000<30*86400}
+                    if recent.isEmpty {Text("No sustained increases recorded yet.")}
+                    ForEach(recent.reversed(),id:\.at){event in
+                        Text(Date(timeIntervalSince1970:event.at/1000).formatted())
+                    }
+                }
+            } else if !failed {ProgressView("Loading store history")}
+        }
+        .navigationTitle(shop.address).navigationBarTitleDisplayMode(.inline)
+        .task {selected=shop.items.first?.upc ?? "";await load()}
+        .refreshable {await load()}
     }
 }
