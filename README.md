@@ -8,6 +8,8 @@ An independent Pokémon collection tracker for the web and iPhone. The implement
 
 [Open the public price guide](https://comps-studio.keenwave262144.chatgpt.site/) · [Market status](https://comps-studio.keenwave262144.chatgpt.site/feed/status.json) · [Builds](https://github.com/nicdeleon00/comps-studio/actions)
 
+Open a card and choose **Inspect**. Drag to tilt, pinch or double-click to zoom and use **Still** to turn the simulated reflection off. The viewer respects reduced motion. On the web, choose **Collection → Binder** to flip through [nine-pocket pages](docs/previews/binder.png) with a swipe, the arrow keys or the page buttons. Select a card for its details or the price to edit your entry.
+
 [Publish market](.github/workflows/market.yml) runs on GitHub at 19:17 UTC daily and after changes to the site or publisher. The scheduler can start late. It requests current prices directly from Open TCG, records a daily observation per priced printing, rebuilds the movers and verifies coverage before publication. Missing quotes retain previous values. Studio reads the previous snapshot from the hosting bucket. The original site supplied the one-time historical baseline only.
 
 The [edge gateway](hosting/index.js) serves one verified release at a time. The publisher stages the built web files and market data, checks upload sizes, then switches the release pointer. Public reads cannot access the state files or modify a release. The shared STUDIO_PUBLISH_KEY lives in GitHub Actions and Sites secrets. The gateway itself is deployed separately with Sites. [Market health](.github/workflows/health.yml) checks the published timestamp, provider freshness and all three product feeds daily at 02:43 UTC. Check GitHub Actions for failures.
@@ -30,7 +32,13 @@ The **web app** accepts the Comps collection CSV described in the handoff. Open 
 
 **Settings → Back up** on the web creates a Comps Studio JSON file. On iPhone choose **Discover → Settings → Restore from file**. The same process works in reverse. A restore replaces the destination library after confirmation. Back up the destination first. These files contain private cost and sale information. The JSON format is specific to Studio and is separate from the old app's internal backup.
 
-There is no automatic account sync. Duplicate checks, binders, watch targets and sales are local. Automatic peer matching, online chat, retailer stock polling, eBay searches and the Marketplace extension are outside this build.
+## Accounts and friends
+
+**Public registration is paused.** Studio has a separate Supabase project. Its default mail service only reaches project team members. See the [account rollout checklist](accounts/README.md) for email verification, password recovery and testing requirements. The public catalog and local collections work without sign-in.
+
+Existing verified members can use **Settings → Collector sign-in** on web or **Settings → Account & friends** on iPhone. Local and signed-in libraries are separate. Copying a local library is optional and offered on an empty account. Holdings, sales, watch targets and the Still preference sync together. After switching devices allow a refresh cycle of about 30 seconds or refresh manually. On the web keep the tab open until pending changes sync. On iPhone the pending library is protected on disk and credentials use Keychain. For conflicting versions, export both before picking one. The selection replaces the other copy.
+
+Use a friend code to request access. Approved friends can see all binders you explicitly share. This includes card details, finish, grade and binder name. Purchase costs and sales stay private. A proposal exchanges one copy from each person. Accepting it keeps the trade pending. After the physical handoff, both parties confirm and both libraries update together. Received copies go into Trades with no inherited purchase cost. Trade desk comparisons with multiple products and cash remain separate from these proposals.
 
 ## Run the native app
 
@@ -77,6 +85,8 @@ npm run portable
 node node_modules/playwright-core/cli.js install chromium
 node tests/browser.mjs
 node tests/browser.mjs --portable
+node tests/social.mjs
+node tests/search-bench.mjs
 node tests/live.mjs
 ```
 
@@ -86,8 +96,8 @@ The home screen is [web/Discover.tsx](web/Discover.tsx) and [ios/Comps/Discover.
 
 ## Verification in this handoff
 
-The local build passed 14 tests and Chromium checks against the standalone and static builds. The live test requires internet access. It checks the comparison API, history, movers, six viewport widths and saved prices during a simulated outage. The daily health check also compares every mover with its published history.
+The local build passed 16 tests and Chromium checks against the standalone and static builds. The social test uses two isolated browser contexts, simulated identities and the same SQL procedures in a disposable PostgreSQL instance. The live test requires internet access. It checks the comparison API, history, movers, six viewport widths and saved prices during a simulated outage. The daily health check also compares every mover with its published history.
 
 Remote Xcode runs compile the iPhone and simulator targets and exercise reference images, library operations, and the live feed. A real device is still required to verify camera handling, glare and haptics. The IPA is unsigned.
 
-[The verified Xcode run](https://github.com/nicdeleon00/comps-studio/actions/runs/52219174660) reopened 59,282 live products from disk. The scanner returned the correct product ID for 13 of 20 bundled English and Japanese reference images. These are clean images from the reference collection. This test does not measure camera accuracy. The artwork matcher only covers bundled card images, and the text fallback reads English. Always check the language, collector number and printing before saving.
+[The verified Xcode run](https://github.com/nicdeleon00/comps-studio/actions/runs/52255481903) reopened 59,282 live products from disk. On bundled reference images the scanner recognized 11 of 12 English cards and 5 of 8 Japanese cards. Four were missed and zero returned the wrong ID. This test does not measure camera accuracy. The artwork matcher only covers bundled card images, and the text fallback reads English. Always check the language, collector number and printing before saving. Unread pockets retain their positions during review.

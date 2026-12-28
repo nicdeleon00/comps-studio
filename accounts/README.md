@@ -1,0 +1,21 @@
+# Studio account rollout
+
+The dedicated Studio project already has [the schema](studio.sql). Keep all privileged keys outside Git, both clients and browser storage. The publishable project key identifies the service. Every private operation also requires a verified user's access token.
+
+## Before opening registration
+
+1. Set up a verified sending domain and [custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp) in [the Studio email settings](https://supabase.com/dashboard/project/fnjndkycbkfbzosqqswa/auth/smtp). Keep confirmation enabled. Set the Auth site URL to the Studio website and restrict allowed redirects to the intended callback paths.
+2. Implement and test the password recovery callback before public launch. Use the provider's recovery session, clear secrets from navigation history and require a new password. Do not send real test mail without the intended recipient's permission.
+3. Confirm delivery and recovery for an authorized test address outside the project team. Check expired links, rate limits, sign-out, lost connectivity and user separation on web and iPhone. Test using two real devices before allowing users to depend on automatic sync.
+4. Only after those checks pass, enable `canRegister` in web/cloud.ts and `MemberAPI.registration` in ios/Comps/Account.swift. Rebuild both clients. Keep the provider's own Auth settings under review. Client flags only hide signup controls. The server enforces a maximum of ten verified library memberships on first use. Authentication identities and seats are separate.
+5. Close access if unexpected membership or data issues appear. Preserve existing libraries and exports. Never reset the live database to run a test.
+
+## Tests and boundaries
+
+Run `npm test` to create an isolated PostgreSQL instance with synthetic users. [check.sql](check.sql) assumes an empty member table and runs inside a rolled-back transaction. Use a disposable database for future tests. The fixture suite submits two concurrent claims to a single local PostgreSQL engine, which serializes queries. It does not establish live network throughput.
+
+The member schema denies direct access. The authenticated function checks identity, membership, friendship, selected binders, library versions and both trade confirmations. The security advisor flags this function because it executes with owner rights. Review the function and its grants after any schema change. Keep the private schema out of exposed API schemas.
+
+The client uses whole-library revision checks. Keep each write below 4 MB. A new empty account can copy local records with confirmation. When another device has changed the same library, export both versions and resolve the conflict before continuing. Clearing browser session storage can discard pending writes. A user's device may retain backups they have exported.
+
+The public price workflow never receives passwords, personal libraries or trade records. Restoring the website changes the UI release pointer while retaining market observations and private data.
