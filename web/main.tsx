@@ -1,3 +1,4 @@
+import { Stock } from './Stock.tsx'
 import { createRoot } from 'react-dom/client'
 import { useCloud } from './cloud.ts'
 import { Accounts } from './Accounts.tsx'
@@ -27,6 +28,7 @@ import '@fontsource/barlow-condensed/latin-800.css'
 import '@fontsource/ibm-plex-mono/latin-500.css'
 import './style.css'
 import './print.css'
+import './night.css'
 import { emptyBook, findProducts, money, parseBook, quote, inputMoney, normalize } from './model.ts'
 import type { Product, Category, Lot, Book } from './model.ts'
 import { load } from './feed.ts'
@@ -214,6 +216,16 @@ function Preferences() {
   return (
     <>
       <h2>Settings</h2>
+      <h3>Appearance</h3>
+      <Segments
+        items={[
+          ['system', 'System'],
+          ['light', 'Light'],
+          ['dark', 'Dark'],
+        ]}
+        value={book.theme || 'system'}
+        set={(theme) => save({ ...book, theme })}
+      />
       <h3 className="block">Market data</h3>
       <p>
         {all.length.toLocaleString()} products · {new Date(date).toLocaleDateString()} · {status}
@@ -399,6 +411,16 @@ function App() {
     }
   })
   const book = cloud.value?.snap.book ?? local
+  useEffect(() => {
+    const media = matchMedia('(prefers-color-scheme: dark)')
+    const apply = () => {
+      document.documentElement.dataset.theme =
+        !book.theme || book.theme === 'system' ? (media.matches ? 'dark' : 'light') : book.theme
+    }
+    apply()
+    media.addEventListener('change', apply)
+    return () => media.removeEventListener('change', apply)
+  }, [book.theme])
   const parent = useRef('discover')
   const searchMemory = useRef<SearchMemory>({ query: '', type: 'all', limit: 36, scroll: 0 })
   const returnToSearch = useRef(false)
@@ -598,7 +620,9 @@ function App() {
             in Settings.
           </p>
         )}
-        {page === 'collection' ? (
+        {page === 'stock' ? (
+          <Stock />
+        ) : page === 'collection' ? (
           <Collection />
         ) : page === 'sets' ? (
           <Sets id={sub} key={sub} />

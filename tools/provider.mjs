@@ -299,7 +299,8 @@ export async function update(state, board, release, now = Date.now()) {
   const ranked = []
   for (let i = 0; i < 6; i++) ranked.push(up[i]?.id, down[i]?.id)
   board.movers = [...new Set([...ranked.filter(Boolean), ...board.movers])].slice(0, 12)
-  for (const id of [...board.movers, ...Object.keys(board.history)])
+  board.spotlight = dailyArt(en.cards, now, board.spotlight)
+  for (const id of [...board.spotlight, ...board.movers, ...Object.keys(board.history)])
     if (history[id]) board.history[id] = history[id]
   const items = deals
     .sort((a, b) => b.discount * Math.log(b.value) - a.discount * Math.log(a.value))
@@ -319,4 +320,23 @@ export async function update(state, board, release, now = Date.now()) {
     source: 'Open TCG API',
   }
   return { report, deals: { items }, board }
+}
+
+export function dailyArt(cards, now, fallback) {
+  // Step through a stable permutation of illustrated prints, independent of the market.
+  const pool = cards
+    .filter((c) => c[5] === 'Illustration Rare' && /^[A-Za-z]{3,9}$/.test(c[1]) && c[6]?.length)
+    .sort((a, b) => ((a[0] * 7919) % 104729) - ((b[0] * 7919) % 104729) || a[0] - b[0])
+  if (pool.length < 4) return fallback
+  const day = Math.floor(now / 86400000)
+  const picks = [],
+    names = new Set()
+  for (let i = 0; i < pool.length && picks.length < 4; i++) {
+    const [id, name] = pool[(day + i) % pool.length]
+    if (!names.has(name)) {
+      picks.push(id)
+      names.add(name)
+    }
+  }
+  return picks.length === 4 ? picks : fallback
 }

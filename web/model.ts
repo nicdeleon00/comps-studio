@@ -39,7 +39,15 @@ export type Lot = {
   added: number
 }
 export type Sale = { id: string; lot: Lot; gross: number; fees: number; date: number }
-export type Book = { version: 1; lots: Lot[]; watch: Record<string, number>; sales: Sale[]; still?: boolean }
+export type Book = {
+  version: 1
+  lots: Lot[]
+  watch: Record<string, number>
+  sales: Sale[]
+  still?: boolean
+  pins?: string[]
+  theme?: string
+}
 export type Deal = {
   card: { id: string }
   price: number
@@ -212,6 +220,8 @@ export function parseBook(s: string): Book {
     (l.value == null || validMoney(l.value))
   if (
     b?.version !== 1 ||
+    (b.pins != null && (!Array.isArray(b.pins) || !b.pins.every((id: unknown) => typeof id === 'string'))) ||
+    (b.theme != null && !['system', 'light', 'dark'].includes(b.theme)) ||
     (b.still != null && typeof b.still !== 'boolean') ||
     !Array.isArray(b.lots) ||
     !b.lots.every(validLot) ||

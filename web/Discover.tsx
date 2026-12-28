@@ -11,6 +11,7 @@ import {
   Tags,
   Search,
   Check,
+  Pin,
 } from 'lucide-react'
 import { cents, money, movement, quote, title, windowed } from './model.ts'
 import type { Product, Category } from './model.ts'
@@ -199,6 +200,14 @@ export function Discover() {
         <Spotlight />
         <Movers />
       </div>
+      <a className="nearby" href="#stock">
+        <span>
+          Dollar General <small>76134 · Fort Worth</small>
+        </span>{' '}
+        <span>
+          Local stock <ArrowUpRight size={16} />
+        </span>
+      </a>
       <section className="chase block">
         <div className="sectionHead">
           <h2>Chase cards</h2>
@@ -266,7 +275,26 @@ function SetButton({ top }: { top: Product }) {
   )
 }
 export function Sets({ id }: { id?: string }) {
-  const { sets, products, board, book, go } = useApp()
+  const { sets, products, board, book, go, save } = useApp()
+  const pins = new Set(book.pins || [])
+  function pin(sid: string, name: string) {
+    const on = pins.has(sid)
+    return (
+      <button
+        className="pin"
+        title={(on ? 'Unpin ' : 'Pin ') + name}
+        aria-pressed={on}
+        onClick={() => {
+          const next = new Set(pins)
+          if (on) next.delete(sid)
+          else next.add(sid)
+          save({ ...book, pins: [...next] })
+        }}
+      >
+        <Pin size={18} fill={on ? 'currentColor' : 'none'} />
+      </button>
+    )
+  }
   const [q, setQ] = useState(''),
     [filter, set] = useState('all')
   const list = sets.get(id || '')
@@ -281,7 +309,9 @@ export function Sets({ id }: { id?: string }) {
           <ChevronLeft size={16} />
           All sets
         </button>
-        <h1>{list[0].set}</h1>
+        <h1>
+          {list[0].set} {pin(list[0].setID, list[0].set)}
+        </h1>
         <p>
           {cards.length - missing.length} of {cards.length} cards owned · {money(cost)} for priced missing
           cards, one of each
@@ -305,7 +335,7 @@ export function Sets({ id }: { id?: string }) {
                 ? cards.filter((p) => owned.has(p.id))
                 : cards
           ).map((p) => (
-            <div key={p.id} className="slot">
+            <div key={p.id} className={p.type !== 'sealed' && !owned.has(p.id) ? 'slot unowned' : 'slot'}>
               <Tile p={p} />
               {owned.has(p.id) && (
                 <span className="owned">
@@ -326,9 +356,18 @@ export function Sets({ id }: { id?: string }) {
         .sort((a, b) => (quote(b) || 0) - (quote(a) || 0))
       if (sorted.length) tops.set(sid, sorted[0])
     }
-  const results = [...tops.values()].filter((t) =>
-    (t.set + ' ' + t.code + ' ' + t.year).toLowerCase().includes(q.toLowerCase()),
-  )
+  const owned = new Set(book.lots.map((l) => l.product))
+  const score = new Map<string, number>()
+  for (const sid of tops.keys()) {
+    const cards = sets.get(sid)!.filter((p) => p.type !== 'sealed')
+    score.set(
+      sid,
+      (pins.has(sid) ? 2 : 0) + cards.filter((p) => owned.has(p.id)).length / Math.max(1, cards.length),
+    )
+  }
+  const results = [...tops.values()]
+    .sort((a, b) => score.get(b.setID)! - score.get(a.setID)!)
+    .filter((t) => (t.set + ' ' + t.code + ' ' + t.year).toLowerCase().includes(q.toLowerCase()))
   return (
     <>
       <h1>Set library</h1>
@@ -336,10 +375,13 @@ export function Sets({ id }: { id?: string }) {
         <Search />
         <input placeholder="Set, year or code" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
-      <p>{results.length} sets · Track one copy of each card</p>
+      <p>{results.length} sets · Pinned first, then by completion</p>
       <div className="setGrid">
         {results.map((t) => (
-          <SetButton top={t} key={t.setID} />
+          <div className="setEntry" key={t.setID}>
+            <SetButton top={t} />
+            {pin(t.setID, t.set)}
+          </div>
         ))}
       </div>
     </>

@@ -86,10 +86,27 @@ try {
   await sheet().locator('.row').first().click()
   await page.getByText(/in their favor/).waitFor()
   await page.getByRole('link', { name: 'Sets', exact: true }).click()
+  const fourth = page.locator('.setEntry .pin').nth(3)
+  const label = await fourth.getAttribute('title')
+  await fourth.click()
+  await page.reload()
+  const first = page.locator('.setEntry .pin').first()
+  assert.equal(await first.getAttribute('title'), 'Unpin ' + label.slice(4))
+  assert(await page.evaluate(() => document.body.scrollWidth <= innerWidth))
+  await first.click()
   await page.locator('.set').first().click()
+  assert.equal(
+    await page
+      .locator('.slot.unowned .photo')
+      .first()
+      .evaluate((img) => getComputedStyle(img).filter),
+    'grayscale(1)',
+  )
   await page.getByText('Owned', { exact: true }).click()
   await page.locator('.tile').first().waitFor()
   await page.getByTitle('Settings').click()
+  await sheet().getByRole('button', { name: 'Dark', exact: true }).click()
+  await page.waitForSelector('html[data-theme=dark]')
   const download = page.waitForEvent('download')
   await sheet().getByRole('button', { name: 'Back up', exact: true }).click()
   const backup = await (await download).path()

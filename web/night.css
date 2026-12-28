@@ -1,0 +1,227 @@
+.stage {
+  align-self: start;
+  background: radial-gradient(
+    ellipse at 45% 25%,
+    var(--panel),
+    color-mix(in srgb, var(--line) 58%, var(--paper))
+  );
+  box-shadow: inset 0 0 0 1px var(--line);
+  border-radius: 12px;
+}
+.stage .photo {
+  transform: none;
+  box-shadow:
+    0 1px 3px #0003,
+    0 14px 24px -9px #10172359;
+}
+.stage .inspectOpen > span {
+  color: var(--ink);
+  background: var(--panel);
+  border-color: var(--line);
+  border-radius: 24px;
+}
+.slot.unowned .photo {
+  filter: grayscale(1);
+  opacity: 0.54;
+}
+.setEntry {
+  position: relative;
+}
+.setEntry .set {
+  height: 100%;
+  width: 100%;
+  padding-right: 46px;
+}
+.pin {
+  display: inline-grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  color: var(--sub);
+  background: none;
+  border: 0;
+  vertical-align: middle;
+}
+.setEntry .pin {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+}
+.pin:hover,
+.pin[aria-pressed='true'] {
+  color: var(--orange);
+}
+.setEntry:has(.pin[aria-pressed='true']) .set {
+  border-color: var(--orange);
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --ink: #f4f1e9;
+  --paper: #101317;
+  --panel: #1b2026;
+  --line: #363e46;
+  --sub: #b3babf;
+  --green: #65d6a4;
+  --red: #ff877b;
+  --orange: #ff895f;
+}
+[data-theme='dark']
+  :is(
+    .field,
+    input,
+    select,
+    .surface,
+    .metrics,
+    .set,
+    .members .exchange,
+    .close:hover,
+    .pager .icon:hover,
+    .skeleton,
+    .missing
+  ) {
+  background: var(--panel);
+  border-color: var(--line);
+}
+[data-theme='dark'] :is(nav a:not(.active), .searchBtn, .segments button:not([aria-pressed='true'])) {
+  color: var(--sub);
+}
+[data-theme='dark']
+  :is(.searchBtn, .icon, .secondary, .row, dialog, kbd, .pager .icon, .movers .segments button) {
+  border-color: var(--line);
+}
+[data-theme='dark'] :is(nav a.active, .pin[aria-pressed='true']) {
+  color: var(--orange);
+}
+[data-theme='dark'] :is(.primary, .movers .segments button[aria-pressed='true']) {
+  color: var(--paper);
+  background: var(--ink);
+  border-color: var(--ink);
+}
+[data-theme='dark'] .primary:hover {
+  background: var(--orange);
+}
+[data-theme='dark'] .members .pickSwap[aria-pressed='true'] {
+  background: #492919;
+}
+[data-theme='dark'] nav {
+  background: var(--paper);
+  border-color: var(--line);
+}
+[data-theme='dark'] .hero {
+  color: var(--ink);
+  background: #19202b;
+}
+[data-theme='dark'] .hero .scene:after {
+  background: linear-gradient(95deg, #0e121afa 3%, #0e121acd 37%, #0e121a33 83%);
+}
+[data-theme='dark'] .hero :is(.meta, .kicker, .watch, .dots span) {
+  color: var(--ink);
+  border-color: #fff7;
+}
+[data-theme='dark'] .hero .dots button:after {
+  background: #ffffff61;
+}
+[data-theme='dark'] .hero .dots button[aria-pressed='true']:after {
+  background: #fff;
+}
+[data-theme='dark'] .hero .watch {
+  background: #1119;
+}
+[data-theme='dark'] .stage .photo {
+  box-shadow: 0 18px 32px -8px #000c;
+}
+
+.nearby,
+.reading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid var(--line);
+  padding: 12px 0;
+  font-size: 14px;
+}
+.nearby {
+  margin-top: 14px;
+  font-weight: 650;
+  border-top: 1px solid var(--line);
+}
+.nearby span:last-child,
+.stock a:hover {
+  color: var(--orange);
+}
+.nearby svg {
+  vertical-align: middle;
+}
+.nearby small,
+.reading small {
+  color: var(--sub);
+  font: 11px var(--mono);
+}
+.nearby small {
+  margin-left: 12px;
+}
+.stock {
+  max-width: 1060px;
+  margin: auto;
+}
+.stock .eyebrow {
+  margin-top: 32px;
+}
+.stock details {
+  padding: 18px 0;
+  color: var(--sub);
+  font-size: 14px;
+}
+.stock summary {
+  cursor: pointer;
+}
+.shops {
+  display: grid;
+  gap: 32px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 390px), 1fr));
+}
+.shops article {
+  border-top: 2px solid var(--ink);
+}
+.shops h3 {
+  margin: 8px 0 18px;
+}
+.reading small {
+  display: block;
+  margin-top: 3px;
+}
+.reading span:nth-child(2) {
+  margin-left: auto;
+  text-align: right;
+  color: var(--sub);
+  font-size: 13px;
+}
+.reading strong {
+  font: 18px var(--mono);
+  min-width: 30px;
+  text-align: right;
+}
+.reading[data-status='Likely restock'] :is(span, strong) {
+  color: var(--green);
+  font-weight: 700;
+}
+.reading:is([data-status='Out'], [data-status='Usual count'], [data-status='Stale']) {
+  color: var(--sub);
+}
+@media (max-width: 550px) {
+  .nearby small {
+    display: block;
+    margin: 4px 0 0;
+  }
+}
+
+.setEntry,
+.setEntry .grow,
+.setEntry .set {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.setEntry .set .meta {
+  white-space: normal;
+}

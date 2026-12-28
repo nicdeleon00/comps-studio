@@ -35,7 +35,7 @@ export function observe(prev, count, at) {
   const frequent = [...bins].filter(
     ([, ts]) => ts.length >= 6 && ts.at(-1) - ts[0] >= 48 * hour && ts.length >= samples.length * 0.25,
   )
-  const floor = frequent.length ? Math.min(...frequent.map(([n]) => n)) : 0
+  const floor = frequent.length ? Math.max(...frequent.map(([n]) => n)) : 0
   const baseline = Math.max(floor, prev?.stable ?? count)
   let stable = count,
     pending = null,
@@ -58,9 +58,19 @@ export function observe(prev, count, at) {
 }
 const origin = 'https://comps-studio.keenwave262144.chatgpt.site'
 async function poll() {
-  const response = await fetch(origin + '/feed/stock.json', { signal: AbortSignal.timeout(15000) })
+  const key = process.env.STUDIO_PUBLISH_KEY
+  const response = await fetch(origin + '/feed/stock.json', {
+    headers: key ? { 'X-Studio-Key': key } : {},
+    redirect: 'error',
+    signal: AbortSignal.timeout(15000),
+  })
   if (!response.ok) throw Error('History unavailable')
   const prev = await response.json()
+  if (
+    process.argv.includes('--publish') &&
+    prev.stores.some((store) => store.items.some((item) => item.state && !item.state.samples))
+  )
+    throw Error('History incomplete')
   const data = { at: Date.now(), stores: [] }
   let valid = 0
   for (const [id, address, zip, lat, lon] of stores) {
@@ -90,7 +100,6 @@ async function poll() {
   }
   if (valid < stores.length * Object.keys(products).length * 0.7) throw Error('Insufficient DG coverage')
   if (process.argv.includes('--publish')) {
-    const key = process.env.STUDIO_PUBLISH_KEY
     if (!key) throw Error('No publisher key')
     const r = await fetch(origin + '/_studio/stock', {
       method: 'POST',

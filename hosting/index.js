@@ -115,7 +115,18 @@ export default {
     if (url.pathname.startsWith('/_studio/')) return manage(req, env, url)
     if (!['HEAD', 'GET'].includes(req.method)) return error(405, 'Read only')
     const path = url.pathname.slice(1) || 'index.html'
-    if (path === 'feed/stock.json') return json((await getJSON(env.BUCKET,path.slice(5))) ?? {at:0,stores:[]})
+    if (path === 'feed/stock.json') {
+      const snapshot = await getJSON(env.BUCKET, 'stock.json') ?? {at:0,stores:[]}
+      // Readers only need current counts. Keep the rolling sample window off mobile devices.
+      if (!(await authorized(req, env))) {
+        for (const store of snapshot.stores)
+          for (const item of store.items)
+            if (item.state) delete item.state.samples
+      }
+      const response = json(snapshot)
+      response.headers.set('Access-Control-Allow-Origin','*')
+      return response
+    }
     if (!allowed.test(path)) return error(404, 'Not found')
     const current = await getJSON(env.BUCKET, 'active.json')
     if (!current) return error(503, 'Initial market publication pending')
