@@ -213,6 +213,22 @@ function Importer() {
     </div>
   )
 }
+const ipaURL =
+  'https://github.com/nicdeleon00/comps-studio/releases/download/ios-test-52285894461/Comps-Studio-unsigned.ipa'
+function IPhoneDownload({ full = false }: { full?: boolean }) {
+  return (
+    <a
+      className="ipaDownload"
+      href={ipaURL}
+      download="Comps-Studio-unsigned.ipa"
+      title="Download unsigned iPhone IPA · Signing required"
+      aria-label="Download unsigned iPhone IPA"
+    >
+      <Download size={15} aria-hidden="true" />
+      {full ? 'Download iPhone IPA' : 'IPA'}
+    </a>
+  )
+}
 function Preferences() {
   const { book, save, all, date, refresh, status, notice, info } = useApp()
   return (
@@ -228,6 +244,10 @@ function Preferences() {
         value={book.theme || 'system'}
         set={(theme) => save({ ...book, theme })}
       />
+      <div className="ipaNote">
+        <IPhoneDownload full />
+        <small>11.9 MB · Test build · Requires signing before installation.</small>
+      </div>
       <h3 className="block">Market data</h3>
       <p>
         {all.length.toLocaleString()} products · {new Date(date).toLocaleDateString()} · {status}
@@ -582,6 +602,7 @@ function App() {
             <span>Search cards, sets…</span>
             <kbd>{/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'} K</kbd>
           </button>
+          <IPhoneDownload />
           <button title="Price alerts" className="plain" onClick={() => panel('alerts')}>
             <Bell size={20} />
             {alerts > 0 && <i />}
