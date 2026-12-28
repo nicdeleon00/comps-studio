@@ -10,6 +10,7 @@ extension Color {
 
 @main
 struct CompsApp: App {
+    @UIApplicationDelegateAdaptor(StockDelegate.self) private var delegate
     @StateObject private var store = Store()
     var body: some Scene {
         WindowGroup {
@@ -41,6 +42,7 @@ struct CompsApp: App {
             .tint(.ember)
             .task {
                 await store.start()
+                StockAlerts.shared.restore(store)
                 while !Task.isCancelled {
                     do {try await Task.sleep(for:.seconds(30))} catch {break}
                     if UIApplication.shared.applicationState == .active {await store.syncAccount()}
