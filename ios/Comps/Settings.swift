@@ -14,6 +14,14 @@ struct SettingsScreen: View {
         NavigationStack {
             Form {
                 Section {
+                    NavigationLink { AccountScreen() } label: {
+                        Label("Account & friends",systemImage:"person.2")
+                    }
+                    if store.conflict != nil {Text("Two libraries changed. Choose a copy.")}
+                    else if store.onlineBook?.pending != nil {Text("Changes pending sync")}
+                    else if store.member != nil {Text("Signed in").foregroundStyle(.secondary)}
+                }
+                Section {
                     LabeledContent("Products",value:store.catalog.items.count.formatted())
                     LabeledContent("Feed date",value:store.catalog.timestamp.formatted(date:.abbreviated,time:.shortened))
                     if store.working { ProgressView() }
@@ -29,7 +37,7 @@ struct SettingsScreen: View {
                     Button("Restore from file") { importing = true }
                     if !issue.isEmpty { Text(issue).foregroundStyle(.secondary) }
                 } header: { Text("Library") } footer: {
-                    Text("This copy stays on your device. Use a Comps JSON backup to transfer your binders, watchlist and sales between the web and iPhone.")
+                    Text("Export a backup before replacing this library. Account changes sync to your other devices.")
                 }
                 Section("Scanning") {
                     Text("Card text is recognized on this iPhone. Scan photos are never uploaded. Only product IDs are saved in the review tray.")

@@ -40,7 +40,7 @@ jobs:
 
   iphone:
     runs-on: ${{ inputs.mac || 'macos-26-intel' }}
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v6
       - name: Build for iPhone Simulator
@@ -79,10 +79,25 @@ jobs:
           ditto Build/Build/Products/Release-iphoneos/Comps.app Payload/Comps.app
           ditto -c -k --keepParent Payload Comps-unsigned.ipa
       - uses: actions/upload-artifact@v6
+        id: archive
+        continue-on-error: true
         if: always()
         with:
           retention-days: 14
           name: Comps-iPhone
+          path: |
+            Comps-unsigned.ipa
+            iPhone.png
+            Dark.png
+            simulator.txt
+            failure.png
+      - name: Retry interrupted archive transfer
+        uses: actions/upload-artifact@v6
+        if: ${{ !cancelled() && steps.archive.outcome == 'failure' }}
+        with:
+          retention-days: 14
+          name: Comps-iPhone-retry
+          if-no-files-found: error
           path: |
             Comps-unsigned.ipa
             iPhone.png

@@ -38,6 +38,7 @@ struct Sale: Codable, Identifiable {
 
 struct Book: Codable {
     var version = 1
+    var still:Bool?
     var lots: [Lot] = []
     var watch: [String:Int] = [:]
     var sales: [Sale] = []
@@ -98,7 +99,12 @@ struct Backup: FileDocument {
     @Published var tray: [Int] = [] {
         didSet { UserDefaults.standard.set(tray,forKey:"review") }
     }
-    private var path: URL { URL.documentsDirectory.appending(path:"comps.json") }
+    @Published var member:MemberSession?
+    @Published var onlineBook:MemberLibrary?
+    @Published var conflict:MemberLibrary?
+    @Published var syncing=false
+    @Published var cloudMessage=""
+    var path: URL { URL.documentsDirectory.appending(path:"comps.json") }
     private var locked = false
 
     func start() async {
@@ -123,18 +129,23 @@ struct Backup: FileDocument {
                 }
                 let sample = catalog
                 let recognized = await Task.detached {
-                    var matches = 0
-                    let ids = sample.picks[.en,default:[]] + sample.picks[.ja,default:[]]
-                    for id in ids {
-                          try? Data("Scanning \(id), \(matches) matched so far\n".utf8).write(to:URL.documentsDirectory.appending(path:"scan-progress"))
-                        guard let url = Bundle.main.url(forResource:String(id),withExtension:"jpg",subdirectory:"art"),
-                              let bytes = try? Data(contentsOf:url),
-                              let scan = try? Recognizer.read(bytes,pockets:1,catalog:sample) else { continue }
-                        if scan.ids.first == id { matches += 1 }
+                    var report:[String]=[]
+                    for channel in [Channel.en,Channel.ja] {
+                        var matches=0, wrong=0, missed=0, errors=0
+                        for id in sample.picks[channel,default:[]] {
+                            try? Data("Scanning \(id), \(matches) matched so far\n".utf8).write(to:URL.documentsDirectory.appending(path:"scan-progress"))
+                            guard let url = Bundle.main.url(forResource:String(id),withExtension:"jpg",subdirectory:"art"),
+                                  let bytes = try? Data(contentsOf:url),
+                                  let scan = try? Recognizer.read(bytes,pockets:1,catalog:sample) else { errors += 1;continue }
+                            if scan.ids.first == id { matches += 1 }
+                            else if scan.ids.isEmpty { missed += 1 }
+                            else { wrong += 1 }
+                        }
+                        report.append("\(channel.title): \(matches) correct, \(wrong) wrong, \(missed) missed, \(errors) errors")
                     }
-                    return matches
+                    return report
                 }.value
-                test.append("Scanner matched \(recognized) of \(sample.picks[.en,default:[]].count + sample.picks[.ja,default:[]].count) bundled reference images")
+                test.append(contentsOf:recognized)
                 try Data(test.joined(separator:"\n").utf8).write(to:URL.documentsDirectory.appending(path:"smoke-ok"))
                 return
             }
@@ -150,6 +161,7 @@ struct Backup: FileDocument {
         }
         if !catalog.items.isEmpty {
             working = false
+            await resumeAccount()
             await refresh(silent:true)
         } else {
             working = false
@@ -172,14 +184,24 @@ struct Backup: FileDocument {
 
     @discardableResult
     func change(restoring: Bool = false, _ transform: (inout Book) -> Void) -> Bool {
-        guard !locked || restoring else { failure = "Restore a backup before changing this library."; return false }
+        guard conflict==nil else {failure="Resolve the account conflict in Settings first.";return false}
+        guard member != nil || !locked || restoring else { failure = "Restore a backup before changing this library."; return false }
         var next = book
         transform(&next)
         do {
             let data = try JSONEncoder().encode(next)
-            try data.write(to:path,options:[.atomic,.completeFileProtectionUnlessOpen])
+            _ = try Book.decode(data)
+            if var current=onlineBook {
+                current.book=next
+                current.pending=UUID().uuidString
+                try current.persist()
+                onlineBook=current
+                Task {await syncAccount()}
+            } else {
+                try data.write(to:path,options:[.atomic,.completeFileProtectionUnlessOpen])
+                locked=false
+            }
             book = next
-            locked = false
             feedback += 1
             return true
         } catch {

@@ -38,7 +38,13 @@ struct CompsApp: App {
             }
             .environmentObject(store)
             .tint(.ember)
-            .task { await store.start() }
+            .task {
+                await store.start()
+                while !Task.isCancelled {
+                    do {try await Task.sleep(for:.seconds(30))} catch {break}
+                    if UIApplication.shared.applicationState == .active {await store.syncAccount()}
+                }
+            }
             .alert("Comps",isPresented:Binding(get:{ store.failure != nil },set:{ if !$0 { store.failure = nil } })) {
                 Button("OK",role:.cancel) { }
             } message: { Text(store.failure ?? "") }

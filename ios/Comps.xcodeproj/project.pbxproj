@@ -19,6 +19,8 @@
 		000000000000000000BAD014 /* Comps/Library.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Comps/Library.swift"; sourceTree = "<group>"; };
 		000000000000000000BAD016 /* Comps/Scanner.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Comps/Scanner.swift"; sourceTree = "<group>"; };
 		000000000000000000BAD018 /* Comps/Settings.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Comps/Settings.swift"; sourceTree = "<group>"; };
+		000000000000000000BAD032 /* Comps/Friends.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Comps/Friends.swift"; sourceTree = "<group>"; };
+		000000000000000000BAD030 /* Comps/Account.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Comps/Account.swift"; sourceTree = "<group>"; };
 		000000000000000000BAD01A /* plist */ = { isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Comps/Info.plist; sourceTree = "<group>"; };
 		000000000000000000BAD01B /* app */ = { isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Comps.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -37,15 +39,17 @@
 		000000000000000000BAD015 /* buildComps/Library.swift */ = { isa = PBXBuildFile; fileRef = 000000000000000000BAD014; };
 		000000000000000000BAD017 /* buildComps/Scanner.swift */ = { isa = PBXBuildFile; fileRef = 000000000000000000BAD016; };
 		000000000000000000BAD019 /* buildComps/Settings.swift */ = { isa = PBXBuildFile; fileRef = 000000000000000000BAD018; };
+		000000000000000000BAD033 /* buildComps/Friends.swift */ = { isa = PBXBuildFile; fileRef = 000000000000000000BAD032; };
+		000000000000000000BAD031 /* buildComps/Account.swift */ = { isa = PBXBuildFile; fileRef = 000000000000000000BAD030; };
 /* End PBXBuildFile section */
 
 /* Begin PBXGroup section */
-		000000000000000000BAD01D /* rootGroup */ = { isa = PBXGroup; children = (000000000000000000BAD000, 000000000000000000BAD002, 000000000000000000BAD004, 000000000000000000BAD006, 000000000000000000BAD008, 000000000000000000BAD00A, 000000000000000000BAD00C, 000000000000000000BAD00E, 000000000000000000BAD010, 000000000000000000BAD012, 000000000000000000BAD014, 000000000000000000BAD016, 000000000000000000BAD018, 000000000000000000BAD01A, 000000000000000000BAD01C, ); sourceTree = "<group>"; };
+		000000000000000000BAD01D /* rootGroup */ = { isa = PBXGroup; children = (000000000000000000BAD000, 000000000000000000BAD002, 000000000000000000BAD004, 000000000000000000BAD006, 000000000000000000BAD008, 000000000000000000BAD00A, 000000000000000000BAD00C, 000000000000000000BAD00E, 000000000000000000BAD010, 000000000000000000BAD012, 000000000000000000BAD014, 000000000000000000BAD016, 000000000000000000BAD018, 000000000000000000BAD032, 000000000000000000BAD030, 000000000000000000BAD01A, 000000000000000000BAD01C, ); sourceTree = "<group>"; };
 		000000000000000000BAD01C /* products */ = { isa = PBXGroup; children = (000000000000000000BAD01B, ); name = Products; sourceTree = "<group>"; };
 /* End PBXGroup section */
 
 /* Begin PBXSourcesBuildPhase section */
-		000000000000000000BAD01E /* Sources */ = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (000000000000000000BAD00B, 000000000000000000BAD00D, 000000000000000000BAD00F, 000000000000000000BAD011, 000000000000000000BAD013, 000000000000000000BAD015, 000000000000000000BAD017, 000000000000000000BAD019, ); runOnlyForDeploymentPostprocessing = 0; };
+		000000000000000000BAD01E /* Sources */ = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (000000000000000000BAD00B, 000000000000000000BAD00D, 000000000000000000BAD00F, 000000000000000000BAD011, 000000000000000000BAD013, 000000000000000000BAD015, 000000000000000000BAD017, 000000000000000000BAD019, 000000000000000000BAD033, 000000000000000000BAD031, ); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXFrameworksBuildPhase section */
