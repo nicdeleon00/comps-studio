@@ -40,6 +40,13 @@ async function manage(req, env, url) {
       : error(404, 'Snapshot missing')
   }
   if (req.method !== 'POST' || !releaseID.test(id)) return error(400, 'Invalid release')
+  if (url.pathname === '/_studio/rollback') {
+    if (!current?.previous || current.release !== id) return error(409, 'Stale release')
+    if (!(await bucket.head(prefix(current.previous) + 'index.html'))) return error(422, 'Missing prior site')
+    const restored = { ...current, web: current.previous }
+    await bucket.put('active.json', JSON.stringify(restored))
+    return json(restored)
+  }
   if (url.pathname === '/_studio/clean') {
     if ([current?.release, current?.previous].includes(id)) return error(409, 'Retained')
     const objs = await bucket.list({ prefix: prefix(id), limit: 500 })
@@ -83,8 +90,8 @@ async function manage(req, env, url) {
     const active = {
       release: id,
       parts: manifest.parts,
-      previous: current?.release,
-      retired: current?.previous,
+      previous: current?.web || current?.release,
+      retired: current?.web ? current.release : current?.previous,
       updated: Date.now(),
     }
     await bucket.put('active.json', JSON.stringify(active))
@@ -101,7 +108,7 @@ export default {
     if (!allowed.test(path)) return error(404, 'Not found')
     const current = await getJSON(env.BUCKET, 'active.json')
     if (!current) return error(503, 'Initial market publication pending')
-    const version = url.searchParams.get('release') || current.release
+    const version = url.searchParams.get('release') || (path.startsWith('feed/') ? current.release : current.web || current.release)
     if (![current.release, current.previous].includes(version)) return error(409, 'Reload to update')
     let object = await env.BUCKET.get(prefix(version) + path)
     if (!object && path.startsWith('assets/') && current.previous)
@@ -119,7 +126,7 @@ export default {
       'Referrer-Policy': 'no-referrer',
       'Permissions-Policy': 'camera=(),microphone=(),geolocation=()',
       'Content-Security-Policy':
-        "default-src 'self'; img-src 'self' data: https://tcgplayer-cdn.tcgplayer.com; connect-src 'self' https://openapi.tcgtracking.com; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'",
+        "default-src 'self'; img-src 'self' data: https://tcgplayer-cdn.tcgplayer.com; connect-src 'self' https://openapi.tcgtracking.com https://fnjndkycbkfbzosqqswa.supabase.co; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
     })
     if (path.startsWith('feed/')) headers.set('Access-Control-Allow-Origin', '*')
     if (req.headers.get('If-None-Match') === object.httpEtag)

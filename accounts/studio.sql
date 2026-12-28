@@ -1,0 +1,145 @@
+-- Install once on the dedicated Studio database. Clients have no table grants.
+create schema studio;
+revoke all on schema studio from public, anon, authenticated;
+create table studio.members(
+ id uuid primary key references auth.users on delete cascade,
+ code text unique not null default upper(substr(replace(gen_random_uuid()::text,'-',''),1,12)),
+ rev bigint not null default 0,
+ book jsonb not null default '{"version":1,"lots":[],"watch":{},"sales":[]}',
+ last_write uuid,
+ shared text[] not null default '{}'
+);
+create table studio.links(
+ sender uuid references studio.members on delete cascade,
+ receiver uuid references studio.members on delete cascade,
+ approved boolean not null default false,
+ check(sender<>receiver), primary key(sender,receiver)
+);
+create unique index pair_once on studio.links(least(sender,receiver),greatest(sender,receiver));
+create table studio.offers(
+ id uuid primary key default gen_random_uuid(),
+ sender uuid not null references studio.members on delete cascade,
+ receiver uuid not null references studio.members on delete cascade,
+ give jsonb not null, take jsonb not null,
+ stage text not null default 'proposed' check(stage in ('proposed','accepted','completed','cancelled')),
+ sent boolean not null default false, received boolean not null default false,
+ created timestamptz not null default now()
+);
+alter table studio.members enable row level security;
+alter table studio.links enable row level security;
+alter table studio.offers enable row level security;
+create function studio.card(x jsonb) returns jsonb language sql immutable set search_path='' as $$
+ select jsonb_build_object('id',x->'id','product',x->'product','condition',x->'condition',
+ 'variant',x->'variant','grade',x->'grade','binder',x->'binder')
+$$;
+create function studio.visible(who uuid) returns setof jsonb language sql stable set search_path='' as $$
+ select studio.card(x) from studio.members m, jsonb_array_elements(m.book->'lots') x
+ where m.id=who and x->>'binder'=any(m.shared)
+$$;
+create function studio.exchange(source jsonb,outgoing jsonb,incoming jsonb) returns jsonb
+language plpgsql set search_path='' as $$
+declare lot jsonb; rest jsonb; incoming_lot jsonb;
+begin
+ select x into strict lot from jsonb_array_elements(source->'lots') x where studio.card(x)=outgoing;
+ select coalesce(jsonb_agg(x order by pos),'[]') into rest
+ from jsonb_array_elements(source->'lots') with ordinality a(x,pos) where x->>'id'<>lot->>'id';
+ if (lot->>'count')::int>1 then
+   rest:=jsonb_build_array(lot||jsonb_build_object('count',(lot->>'count')::int-1))||rest;
+ end if;
+ incoming_lot:= incoming||jsonb_build_object('id',gen_random_uuid(),'binder','Trades','count',1,
+ 'added',floor(extract(epoch from now())*1000)::bigint);
+ return jsonb_set(source,'{lots}',jsonb_build_array(incoming_lot)||rest);
+end $$;
+
+create function public.studio_run(action text,args jsonb default '{}') returns jsonb
+language plpgsql security definer set search_path='' as $$
+declare
+ me uuid:=auth.uid(); peer uuid; mine studio.members; o studio.offers; offered jsonb; requested jsonb;
+ data jsonb:=args->'book'; op uuid; friend_list jsonb; trades jsonb;
+begin
+ if me is null or not exists(select 1 from auth.users where id=me and email_confirmed_at is not null)
+ then raise exception 'Verify your email first'; end if;
+ if action is null or args is null or jsonb_typeof(args)<>'object' or octet_length(args::text)>4000000
+ then raise exception 'Invalid request'; end if;
+ -- Only ten members. Serialize changes so seat claims and both sides of a swap are atomic.
+ perform pg_advisory_xact_lock(750326);
+ if not exists(select 1 from studio.members where id=me) then
+   if (select count(*) from studio.members)>=10 then raise exception 'All ten places are taken'; end if;
+   insert into studio.members(id) values(me);
+ end if;
+ select * into strict mine from studio.members where id=me;
+ if action='save' then
+   op:=(args->>'op')::uuid;
+   if op is null then raise exception 'Missing change ID'; end if;
+   if op is distinct from mine.last_write then
+     if mine.rev is distinct from (args->>'rev')::bigint then raise exception 'Version conflict'; end if;
+     if data is null or (data->'version') is distinct from '1'::jsonb or
+        jsonb_typeof(data->'lots') is distinct from 'array' or
+        jsonb_typeof(data->'sales') is distinct from 'array' or
+        jsonb_typeof(data->'watch') is distinct from 'object' then raise exception 'Invalid library'; end if;
+     if exists(select from jsonb_array_elements(data->'lots') x where
+       jsonb_typeof(x->'id') is distinct from 'string' or length(x->>'id') not between 1 and 80 or
+       jsonb_typeof(x->'product') is distinct from 'number' or (x->>'product')::int<1 or
+       jsonb_typeof(x->'count') is distinct from 'number' or (x->>'count')::int not between 1 and 9999 or
+       jsonb_typeof(x->'binder') is distinct from 'string' or jsonb_typeof(x->'variant') is distinct from 'string' or
+       jsonb_typeof(x->'grade') is distinct from 'string' or jsonb_typeof(x->'condition') is distinct from 'string' or
+       x->>'condition' not in ('NM','LP','MP','HP','DMG','Graded','Sealed'))
+       or (select count(distinct x->>'id') from jsonb_array_elements(data->'lots') x)<>jsonb_array_length(data->'lots')
+     then raise exception 'Invalid holding'; end if;
+     update studio.members set book=data, rev=rev+1,last_write=op where id=me;
+   end if;
+ elsif action='share' then
+   update studio.members set shared=array(select distinct x from jsonb_array_elements_text(args->'binders') x
+    where exists(select from jsonb_array_elements(mine.book->'lots') y where y->>'binder'=x)) where id=me;
+ elsif action in ('request','approve','remove','propose') then
+   select id into peer from studio.members where code=upper(trim(args->>'code')) and id<>me;
+   if peer is null then raise exception 'Check the friend code'; end if;
+   if action='request' then
+     insert into studio.links values(me,peer,false) on conflict do nothing;
+   elsif action='approve' then
+     update studio.links set approved=true where sender=peer and receiver=me;
+   elsif action='remove' then
+     delete from studio.links where (sender,receiver) in ((me,peer),(peer,me));
+     update studio.offers set stage='cancelled' where (sender,receiver) in ((me,peer),(peer,me)) and stage in ('proposed','accepted');
+   else
+     if not exists(select from studio.links where approved and (sender,receiver) in ((me,peer),(peer,me)))
+      then raise exception 'Friendship required'; end if;
+     select x into offered from studio.visible(me) x where x->>'id'=args->>'give';
+     select x into requested from studio.visible(peer) x where x->>'id'=args->>'take';
+     if offered is null or requested is null then raise exception 'Card no longer shared'; end if;
+     if (select count(*) from studio.offers where sender=me and stage in ('proposed','accepted'))>=20
+      then raise exception 'Close an open offer first'; end if;
+     insert into studio.offers(id,sender,receiver,give,take) values((args->>'op')::uuid,me,peer,offered,requested);
+   end if;
+ elsif action in ('accept','cancel','confirm') then
+   select * into strict o from studio.offers where id=(args->>'id')::uuid and me in (sender,receiver);
+   if action='cancel' and o.stage in ('proposed','accepted') then
+     update studio.offers set stage='cancelled' where id=o.id;
+   elsif action='accept' and o.stage='proposed' and o.receiver=me then
+     update studio.offers set stage='accepted' where id=o.id;
+   elsif action='confirm' and o.stage='accepted' then
+     update studio.offers set sent=sent or sender=me,received=received or receiver=me where id=o.id returning * into o;
+     if o.sent and o.received then
+       if not exists(select from studio.visible(o.sender) x where x=o.give) or
+          not exists(select from studio.visible(o.receiver) x where x=o.take) then raise exception 'Card no longer shared'; end if;
+       update studio.members set book=studio.exchange(book,o.give,o.take),rev=rev+1,last_write=null where id=o.sender;
+       update studio.members set book=studio.exchange(book,o.take,o.give),rev=rev+1,last_write=null where id=o.receiver;
+       update studio.offers set stage='completed' where id=o.id;
+     end if;
+   elsif action<>'confirm' or o.stage<>'completed' then raise exception 'Trade unavailable'; end if;
+ elsif action<>'read' then raise exception 'Unknown action'; end if;
+ select * into strict mine from studio.members where id=me;
+ select jsonb_agg(jsonb_build_object('code',m.code,'status',case when l.approved then 'friends' when l.sender=me then 'sent' else 'received' end,
+ 'cards',case when l.approved then coalesce((select jsonb_agg(x) from studio.visible(m.id) x),'[]') else '[]' end))
+ into friend_list from studio.links l join studio.members m on m.id in (l.sender,l.receiver) and m.id<>me
+ where me in (l.sender,l.receiver);
+ select jsonb_agg(z.entry order by z.created desc) into trades from (
+  select t.created,jsonb_build_object('id',t.id,'code',m.code,'outgoing',t.sender=me,'give',t.give,'take',t.take,
+    'stage',t.stage,'confirmed',case when t.sender=me then t.sent else t.received end) entry
+  from studio.offers t join studio.members m on m.id in (t.sender,t.receiver) and m.id<>me
+  where me in (t.sender,t.receiver) order by (t.stage in ('accepted','proposed')) desc,t.created desc limit 200) z;
+ return jsonb_build_object('rev',mine.rev,'book',mine.book,'code',mine.code,'shared',mine.shared,
+    'friends',coalesce(friend_list,'[]'),'trades',coalesce(trades,'[]'));
+end $$;
+revoke all on function public.studio_run(text,jsonb) from public,anon;
+grant execute on function public.studio_run(text,jsonb) to authenticated;

@@ -140,7 +140,7 @@ struct Backup: FileDocument {
             }
             #endif
         } catch { failure = "Couldn’t load the catalog. Try refreshing when online." }
-        tray = (UserDefaults.standard.array(forKey:"review") as? [Int] ?? []).filter { catalog.items[$0] != nil }
+        tray = (UserDefaults.standard.array(forKey:"review") as? [Int] ?? []).filter { (-12 ... -1).contains($0) || catalog.items[$0] != nil }
         if FileManager.default.fileExists(atPath:path.path) {
             do { book = try Book.decode(Data(contentsOf:path)) }
             catch {

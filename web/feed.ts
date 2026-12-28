@@ -116,8 +116,8 @@ function cached(url: string) {
   }
   return shards.get(url)!
 }
-export async function historyFor(p: Product, key: string): Promise<Point[]> {
-  const data = await cached(remote + 'history/' + (p.id % 256) + '.json')
+export async function historyFor(p: Product, key: string, release?:string): Promise<Point[]> {
+  const data = await cached(remote + 'history/' + (p.id % 256) + '.json' + (release?'?release='+encodeURIComponent(release):''))
   return data[String(p.id)]?.[key] || []
 }
 export async function offersFor(p: Product): Promise<{ finish: string; market: number; low: number }[]> {

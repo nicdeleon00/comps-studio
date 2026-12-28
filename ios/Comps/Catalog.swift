@@ -116,6 +116,7 @@ struct Catalog {
     var deals: [Bargain] = []
     var series: [Int: [String: [Sample]]] = [:]
     var timestamp = Date.distantPast
+    var release = ""
 
     func currentLine(_ item: Item) -> [Sample] {
         guard let line = series[item.id]?[item.variants[0].id],let end = line.last?.date,
@@ -155,7 +156,8 @@ struct Catalog {
         let folder = active.map { cache.appending(path:$0) } ?? cache
         let cached = files.map { folder.appending(path: $0 + ".json") }
         if let data = try? cached.map({ try Data(contentsOf: $0) }),
-           let catalog = try? parse(data) {
+           var catalog = try? parse(data) {
+            catalog.release = (try? String(contentsOf:folder.appending(path:"release"),encoding:.utf8)) ?? ""
             return catalog
         }
         return try parse(files.map { try bundled($0) })
@@ -191,7 +193,8 @@ struct Catalog {
             for try await (index,bytes) in group { results[index] = bytes }
             return results
         }
-        let result = try parse(payload)
+        var result = try parse(payload)
+        result.release = release
         guard result.items.count == manifest["products"] as? Int else { throw URLError(.badServerResponse) }
         let pointer = cache.appending(path:"active")
         let previous = try? String(contentsOf:pointer,encoding:.utf8)
@@ -201,6 +204,7 @@ struct Catalog {
         for (key,data) in zip(files,payload) {
             try data.write(to: directory.appending(path: key + ".json"), options: .atomic)
         }
+        try Data(release.utf8).write(to:directory.appending(path:"release"),options:.atomic)
         try Data(slot.utf8).write(to:pointer,options:.atomic)
         return result
     }
@@ -285,8 +289,8 @@ struct Catalog {
             return Sample(date:date,cents:value)
         }
     }
-    static func history(_ item: Item, variant: String) async throws -> [Sample] {
-        let data = try await download(host + "history/" + String(item.id % 256) + ".json")
+    static func history(_ item: Item, variant: String, release:String = "") async throws -> [Sample] {
+        let data = try await download(host + "history/" + String(item.id % 256) + ".json" + (release.isEmpty ? "" : "?release=" + release))
         let history = try object(data)[String(item.id)] as? Object
         return samples(history?[variant], formatter:dayFormatter())
     }

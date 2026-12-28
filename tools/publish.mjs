@@ -106,8 +106,22 @@ if (!local) {
     published = JSON.parse(await api('active'))
     if (published.release !== release) throw err
   }
-  const status = await fetch(base + '/feed/status.json?release=' + release)
-  if (!status.ok || (await status.json()).release !== release) throw Error('Readback failed')
+  try {
+    const read = async path => {
+      const res=await fetch(base+'/'+path+'?release='+release,{signal:AbortSignal.timeout(20000)})
+      if (!res.ok) throw Error('Readback failed: '+path)
+      return res
+    }
+    const status=await (await read('feed/status.json')).json()
+    if(status.release!==release || !status.ok) throw Error('Market readback failed')
+    const html=await (await read('index.html')).text()
+    const assets=[...html.matchAll(/(?:src|href)="\.\/(assets\/[\w.-]+)"/g)].map(m=>m[1])
+    if(!assets.some(a=>a.endsWith('.js')) || !assets.some(a=>a.endsWith('.css'))) throw Error('Incomplete page')
+    for(const path of assets) if(!Buffer.from(await (await read(path)).arrayBuffer()).equals(await readFile(root+'/'+path))) throw Error('Asset mismatch')
+  } catch(error) {
+    if(published.previous) await api('rollback?release='+release,'{}')
+    throw error
+  }
   console.log('Verified', base, release)
   if (published.retired)
     await api('clean?release=' + published.retired, '{}').catch((e) => console.warn(e.message))

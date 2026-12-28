@@ -5,6 +5,7 @@ import { cents, finish, title, money, movement, windowed } from './model.ts'
 import { historyFor, offersFor } from './feed.ts'
 import { Meta, Photo, Chart, Watch, Row, Segments, Delta, useApp } from './ui.tsx'
 import { createLot, describe, Target } from './Collection.tsx'
+import {Inspect} from './Inspect.tsx'
 
 export function Detail({ p, initial }: { p: Product; initial?: string }) {
   const { board, book, edit, notice, go, date, switchDay, info } = useApp()
@@ -26,7 +27,7 @@ export function Detail({ p, initial }: { p: Product; initial?: string }) {
       return
     }
     status('loading')
-    historyFor(p, v)
+    historyFor(p, v, info?.release)
       .then((points) => {
         if (active) {
           setLine(points.length ? points : local)
@@ -39,7 +40,7 @@ export function Detail({ p, initial }: { p: Product; initial?: string }) {
     return () => {
       active = false
     }
-  }, [p.id, v, date])
+  }, [p.id, v, date, info?.release])
   const points = windowed(line, Number(days))
   async function compare() {
     check(true)
@@ -57,7 +58,7 @@ export function Detail({ p, initial }: { p: Product; initial?: string }) {
   return (
     <div className="detail">
       <div className="stage">
-        <Photo p={p} big />
+        <Inspect p={p} printing={variant[0]} />
       </div>
       <div className="facts">
         <span className="eyebrow">
