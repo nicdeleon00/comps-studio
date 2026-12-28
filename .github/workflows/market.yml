@@ -20,16 +20,22 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npm test
       - run: npm run build
+      - name: Test browser, inspection and trades before a web release
+        if: github.event_name == 'push'
+        run: |
+          node node_modules/playwright-core/cli.js install --with-deps chromium
+          node tests/browser.mjs
+          node tests/social.mjs
       - name: Refresh, validate, stage and publish market
         env:
           STUDIO_PUBLISH_KEY: ${{ secrets.STUDIO_PUBLISH_KEY }}

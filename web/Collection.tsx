@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { Binder } from './Binder.tsx'
 import type { FormEvent } from 'react'
 import { Plus, Search, Download, ArrowRight, Star, Trash2, Copy, Undo2 } from 'lucide-react'
 import type { Lot, Product, Condition, Book } from './model.ts'
@@ -41,6 +42,7 @@ export function LotForm({ initial, close }: { initial: Lot; close: () => void })
   const [lot, set] = useState(initial),
     [count, quantity] = useState(String(initial.count)),
     [mode, tab] = useState('edit')
+  const [baseline] = useState(() => JSON.stringify(book.lots.find((l) => l.id === initial.id)))
   const [paid, cost] = useState(dollars(lot.paid)),
     [value, estimate] = useState(dollars(lot.value)),
     [gross, price] = useState(''),
@@ -52,6 +54,8 @@ export function LotForm({ initial, close }: { initial: Lot; close: () => void })
   const net = (inputMoney(gross) ?? 0) - (inputMoney(fees) ?? 0)
   function submit(e: FormEvent) {
     e.preventDefault()
+    if (JSON.stringify(book.lots.find((l) => l.id === initial.id)) !== baseline)
+      return report('This holding changed elsewhere. Reopen it before saving.')
     if (selling) {
       const sale = inputMoney(gross),
         fee = inputMoney(fees)
@@ -358,6 +362,7 @@ export function spreadsheet(book: Book, products: Map<number, Product>, sales: b
   )
 }
 export function Collection() {
+  const [view, setView] = useState('list')
   const { book, products, panel, edit, notice, save } = useApp()
   const [tab, select] = useState('holdings'),
     [binder, choose] = useState(''),
@@ -461,19 +466,37 @@ export function Collection() {
             </Empty>
           ) : (
             <>
-              <p>Choose a holding to edit it or record a sale.</p>
-              {lots.map((l) => {
-                const p = products.get(l.product)!,
-                  v = quote(p, l)
-                return (
-                  <Row p={p} key={l.id} sub={l.count + ' × ' + describe(l)} onClick={() => edit(l)}>
-                    <div className="numeric">
-                      <b>{money(v == null ? undefined : v * l.count)}</b>
-                      <span className="meta">{p.set}</span>
-                    </div>
-                  </Row>
-                )
-              })}
+              <div className="inventoryTools">
+                <p>
+                  {view === 'list'
+                    ? 'Choose a holding to edit it or record a sale.'
+                    : 'Tap a card to inspect it or its price to edit.'}
+                </p>
+                <Segments
+                  items={[
+                    ['list', 'List'],
+                    ['binder', 'Binder'],
+                  ]}
+                  value={view}
+                  set={setView}
+                />
+              </div>
+              {view === 'binder' ? (
+                <Binder key={binder + q + sort + tab} name={binder || 'All binders'} lots={lots} />
+              ) : (
+                lots.map((l) => {
+                  const p = products.get(l.product)!,
+                    v = quote(p, l)
+                  return (
+                    <Row p={p} key={l.id} sub={l.count + ' × ' + describe(l)} onClick={() => edit(l)}>
+                      <div className="numeric">
+                        <b>{money(v == null ? undefined : v * l.count)}</b>
+                        <span className="meta">{p.set}</span>
+                      </div>
+                    </Row>
+                  )
+                })
+              )}
               <button className="link block" onClick={copy}>
                 <Copy size={16} />
                 Copy sale list

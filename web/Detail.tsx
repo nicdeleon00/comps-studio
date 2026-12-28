@@ -5,7 +5,7 @@ import { cents, finish, title, money, movement, windowed } from './model.ts'
 import { historyFor, offersFor } from './feed.ts'
 import { Meta, Photo, Chart, Watch, Row, Segments, Delta, useApp } from './ui.tsx'
 import { createLot, describe, Target } from './Collection.tsx'
-import {Inspect} from './Inspect.tsx'
+import { Inspect } from './Inspect.tsx'
 
 export function Detail({ p, initial }: { p: Product; initial?: string }) {
   const { board, book, edit, notice, go, date, switchDay, info } = useApp()

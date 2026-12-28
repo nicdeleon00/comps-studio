@@ -39,7 +39,7 @@ export type Lot = {
   added: number
 }
 export type Sale = { id: string; lot: Lot; gross: number; fees: number; date: number }
-export type Book = { version: 1; lots: Lot[]; watch: Record<string, number>; sales: Sale[] }
+export type Book = { version: 1; lots: Lot[]; watch: Record<string, number>; sales: Sale[]; still?: boolean }
 export type Deal = {
   card: { id: string }
   price: number
@@ -116,17 +116,21 @@ export function catalog(en: IndexFile, ja: IndexFile, boxes: BoxFile) {
 }
 export function findProducts(products: Product[], query: string, filter: Category | 'all', max = 60) {
   const tokens = normalize(query).split(' ').filter(Boolean)
+  const phrase = tokens.join(' ')
   const rank = (p: Product) =>
     (p.type === 'en' ? 1 : 0) +
     (p.variants[0][1] || 0) * 0.000001 +
-    (normalize(p.name) === tokens.join(' ') ? 12 : 0) +
+    (normalize(p.name) === phrase ? 12 : 0) +
     (p.key.startsWith(tokens[0]) ? 5 : 0) +
     (tokens.includes(p.number.split('/')[0]) ? 9 : 0) +
     (p.set.includes('Jumbo') ? -3 : 0)
   const hits = products.filter(
     (p) => (filter === 'all' || filter === p.type) && tokens.every((t) => p.key.includes(t)),
   )
-  if (tokens.length) hits.sort((a, b) => rank(b) - rank(a))
+  if (tokens.length) {
+    const scores = new Map(hits.map((p) => [p.id, rank(p)]))
+    hits.sort((a, b) => scores.get(b.id)! - scores.get(a.id)!)
+  }
   return hits.slice(0, max)
 }
 export function quote(p: Product | undefined, lot?: Lot) {
@@ -208,6 +212,7 @@ export function parseBook(s: string): Book {
     (l.value == null || validMoney(l.value))
   if (
     b?.version !== 1 ||
+    (b.still != null && typeof b.still !== 'boolean') ||
     !Array.isArray(b.lots) ||
     !b.lots.every(validLot) ||
     new Set(b.lots.map((l: Lot) => l.id)).size !== b.lots.length ||

@@ -1,4 +1,6 @@
 import { createRoot } from 'react-dom/client'
+import { useCloud } from './cloud.ts'
+import { Accounts } from './Accounts.tsx'
 import { createPortal } from 'react-dom'
 import { useEffect, useMemo, useRef, useState, useDeferredValue } from 'react'
 import {
@@ -44,12 +46,28 @@ const tabs = [
   ['trade', 'Trade', ArrowLeftRight],
 ] as const
 const readRoute = () => location.hash.slice(1) || 'discover'
-function SearchPanel({ choose }: { choose: (p: Product) => void }) {
+type SearchMemory = { query: string; type: Category | 'all'; limit: number; scroll: number }
+function SearchPanel({ choose, memory }: { choose: (p: Product) => void; memory?: SearchMemory }) {
   const { all, board, products, book } = useApp()
-  const [query, set] = useState(''),
+  const [query, set] = useState(memory?.query ?? ''),
     q = useDeferredValue(query)
-  const [type, filter] = useState<Category | 'all'>('all'),
-    [limit, more] = useState(36)
+  const [type, filter] = useState<Category | 'all'>(memory?.type ?? 'all'),
+    [limit, more] = useState(memory?.limit ?? 36)
+  const field = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (!memory) return
+    const frame = requestAnimationFrame(() => {
+      field.current?.focus({ preventScroll: true })
+      const dialog = field.current?.closest('dialog')
+      if (dialog) dialog.scrollTop = memory.scroll
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [memory])
+  function pick(p: Product) {
+    if (memory)
+      Object.assign(memory, { query, type, limit, scroll: field.current?.closest('dialog')?.scrollTop ?? 0 })
+    choose(p)
+  }
   const hits = useMemo(
     () =>
       normalize(q)
@@ -63,10 +81,11 @@ function SearchPanel({ choose }: { choose: (p: Product) => void }) {
         <Search size={20} />
         <input
           autoFocus
+          ref={field}
           value={query}
           placeholder="Search by card, set or number"
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && q === query && hits[0]) choose(hits[0])
+            if (e.key === 'Enter' && q === query && hits[0]) pick(hits[0])
           }}
           onChange={(e) => {
             set(e.target.value)
@@ -94,7 +113,7 @@ function SearchPanel({ choose }: { choose: (p: Product) => void }) {
       {hits.map((p) => {
         const count = book.lots.filter((l) => l.product === p.id).reduce((a, b) => a + b.count, 0)
         return (
-          <Row p={p} key={p.id} onClick={() => choose(p)}>
+          <Row p={p} key={p.id} onClick={() => pick(p)}>
             <div className="numeric">
               <b>{money(quote(p))}</b>
               {count > 0 && <small>{count} owned</small>}
@@ -219,7 +238,7 @@ function Preferences() {
         Refresh catalog
       </button>
       <h3 className="block">Your library</h3>
-      <p>Saved only in this browser. Transfer your collection, watchlist and sales with a Comps backup.</p>
+      <p>Back up your collection, watchlist and sales before replacing a library.</p>
       <div className="actions">
         <button className="secondary" onClick={() => download('comps.json', JSON.stringify(book))}>
           <Download size={16} />
@@ -241,7 +260,7 @@ function Preferences() {
                 if ([...b.lots, ...b.sales.map((s) => s.lot)].some((l) => !ids.has(l.product))) throw Error()
                 if (
                   confirm(
-                    'Replace this browser’s library with ' +
+                    'Replace the current library with ' +
                       b.lots.length +
                       ' entries and ' +
                       b.sales.length +
@@ -299,6 +318,9 @@ function Trade({ offers, set }: { offers: Offer[]; set: (v: Offer[]) => void }) 
   return (
     <>
       <h1>Trade desk</h1>
+      <button className="secondary" onClick={() => panel('account')}>
+        Friends & offers
+      </button>
       <p>Compare both sides at current market prices. Your collection stays unchanged.</p>
       <div className="trade">
         {offers.map((o, i) => (
@@ -363,7 +385,8 @@ function App() {
   const [toast, notice] = useState(''),
     [offers, setOffers] = useState([blank(), blank()])
   const damaged = useRef(false)
-  const [book, update] = useState<Book>(() => {
+  const cloud = useCloud()
+  const [local, update] = useState<Book>(() => {
     try {
       const text = localStorage.getItem(storage)
       return text ? parseBook(text) : emptyBook()
@@ -372,7 +395,24 @@ function App() {
       return emptyBook()
     }
   })
+  const book = cloud.value?.snap.book ?? local
   const parent = useRef('discover')
+  const searchMemory = useRef<SearchMemory>({ query: '', type: 'all', limit: 36, scroll: 0 })
+  const returnToSearch = useRef(false)
+  const scroll = useRef(0)
+  useEffect(() => {
+    function changed(event: StorageEvent) {
+      if (event.key !== storage) return
+      try {
+        update(event.newValue ? parseBook(event.newValue) : emptyBook())
+      } catch {
+        damaged.current = true
+        notice('Local library changed. Restore a backup before editing.')
+      }
+    }
+    window.addEventListener('storage', changed)
+    return () => window.removeEventListener('storage', changed)
+  }, [])
   async function refresh() {
     report('Updating')
     try {
@@ -384,7 +424,7 @@ function App() {
     }
   }
   useEffect(() => {
-    load(false)
+    load(false, set)
       .then((data) => {
         set(data)
         report(data.offline ? 'Offline snapshot' : data.info ? 'Online' : 'Bundled snapshot')
@@ -392,10 +432,13 @@ function App() {
       })
       .catch(() => void refresh())
     const move = () => {
-      panel(null)
+      const back = returnToSearch.current && readRoute() === parent.current
+      if (!readRoute().startsWith('product/')) returnToSearch.current = false
+      panel(back ? 'search' : null)
       edit(null)
       routeTo(readRoute())
-      if (!readRoute().startsWith('product/')) window.scrollTo(0, 0)
+      if (!readRoute().startsWith('product/'))
+        window.scrollTo(0, readRoute() === parent.current ? scroll.current : 0)
     }
     window.addEventListener('hashchange', move)
     const timer = window.setInterval(() => {
@@ -422,6 +465,15 @@ function App() {
     return () => clearTimeout(t)
   }, [toast])
   function save(b: Book, msg = '') {
+    if (cloud.value) {
+      try {
+        cloud.queue(b)
+        notice(msg || 'Pending sync')
+      } catch {
+        alert('Could not save. Check account sync and try again.')
+      }
+      return
+    }
     if (damaged.current && msg !== 'Library restored') {
       alert('Your library could not be read. Restore a valid backup before editing.')
       return
@@ -442,11 +494,17 @@ function App() {
     routeTo(path)
   }
   function open(p: Product, v?: string) {
-    if (!route.startsWith('product/')) parent.current = route
+    if (!route.startsWith('product/')) {
+      parent.current = route
+      scroll.current = window.scrollY
+    }
     go('product/' + p.id + '/' + encodeURIComponent(v || p.variants[0][0]))
   }
   function select(p: Product) {
-    if (overlay === 'search') return open(p)
+    if (overlay === 'search') {
+      returnToSearch.current = true
+      return open(p)
+    }
     setOffers(
       offers.map((o, i) =>
         i === (overlay === 'tradeGive' ? 0 : 1) ? { ...o, products: [...o.products, p.id] } : o,
@@ -507,6 +565,13 @@ function App() {
         </div>
       </header>
       <main className="shell">
+        {cloud.value && (cloud.value.conflict || cloud.value.pending || cloud.error) && (
+          <button className="link" onClick={() => panel('account')}>
+            {cloud.value.conflict
+              ? 'Resolve library conflict'
+              : cloud.error || 'Changes pending · Keep this tab open'}
+          </button>
+        )}
         {(market.offline || Date.now() - market.date > 36 * 3600000) && (
           <p role="status">
             Showing saved prices from {new Date(market.date).toLocaleDateString()}.{' '}
@@ -515,7 +580,7 @@ function App() {
             </button>
           </p>
         )}
-        {damaged.current && (
+        {!cloud.value && damaged.current && (
           <p role="alert">
             Your local library could not be read. Editing is paused. Check browser storage or restore a backup
             in Settings.
@@ -546,8 +611,15 @@ function App() {
       )}
       {overlay && (
         <Dialog name={overlay} close={() => panel(null)}>
-          {overlay === 'settings' ? (
-            <Preferences />
+          {overlay === 'account' ? (
+            <Accounts cloud={cloud} local={local} />
+          ) : overlay === 'settings' ? (
+            <>
+              <button className="secondary" onClick={() => panel('account')}>
+                {cloud.value ? 'Friends & account' : 'Collector sign-in'}
+              </button>
+              <Preferences />
+            </>
           ) : overlay === 'alerts' ? (
             <Watchlist alerts />
           ) : overlay === 'movers' ? (
@@ -555,7 +627,7 @@ function App() {
           ) : overlay === 'deals' ? (
             <Deals full />
           ) : (
-            <SearchPanel choose={select} />
+            <SearchPanel choose={select} memory={overlay === 'search' ? searchMemory.current : undefined} />
           )}
         </Dialog>
       )}

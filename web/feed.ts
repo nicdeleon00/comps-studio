@@ -47,12 +47,31 @@ async function snapshot(
   )) as Files
   return { files, info, offline: false }
 }
-export async function load(live: boolean) {
+export async function load(live: boolean, preview?: (market: ReturnType<typeof assemble>) => void) {
   const online = live || location.hostname.endsWith('.chatgpt.site')
   const url = online ? remote : './feed/'
   let result: Awaited<ReturnType<typeof snapshot>>
   try {
-    const current: Status | null = online ? await json(url + 'status.json') : null
+    const status = online ? json(url + 'status.json').catch(() => null) : null
+    let warm: ReturnType<typeof assemble> | undefined
+    if (online && preview && 'caches' in window) {
+      try {
+        const saved = await (await caches.open(cacheName)).match(cacheKey)
+        if (saved) {
+          const data = await saved.json()
+          if (data.info?.release && saved.headers.get('X-Release') === data.info.release) {
+            warm = assemble({ ...data, offline: true })
+            preview(warm)
+          }
+        }
+      } catch {}
+    }
+    const current: Status | null = await status
+    if (online && !current) {
+      if (warm) return warm
+      throw Error('No release information')
+    }
+    if (warm && current && warm.info?.release === current.release) return { ...warm, offline: false }
     result = await snapshot(current, url, current ? '?release=' + encodeURIComponent(current.release) : '')
   } catch (err) {
     if (!online || !('caches' in window)) throw err
@@ -60,6 +79,9 @@ export async function load(live: boolean) {
     if (!saved) throw err
     result = { ...(await saved.json()), offline: true }
   }
+  return assemble(result)
+}
+function assemble(result: Awaited<ReturnType<typeof snapshot>>) {
   const { files, info, offline } = result
   const [en, ja, boxes, deals, board] = files
   if (!en.cards.length || !ja.cards.length || !boxes.items.length || !deals.items.length)
@@ -116,8 +138,10 @@ function cached(url: string) {
   }
   return shards.get(url)!
 }
-export async function historyFor(p: Product, key: string, release?:string): Promise<Point[]> {
-  const data = await cached(remote + 'history/' + (p.id % 256) + '.json' + (release?'?release='+encodeURIComponent(release):''))
+export async function historyFor(p: Product, key: string, release?: string): Promise<Point[]> {
+  const data = await cached(
+    remote + 'history/' + (p.id % 256) + '.json' + (release ? '?release=' + encodeURIComponent(release) : ''),
+  )
   return data[String(p.id)]?.[key] || []
 }
 export async function offersFor(p: Product): Promise<{ finish: string; market: number; low: number }[]> {
