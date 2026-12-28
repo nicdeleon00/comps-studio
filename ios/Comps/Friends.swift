@@ -72,9 +72,9 @@ struct AccountScreen:View {
                     Button(creating ? "Create account" : "Sign in") {
                         Task {await store.authenticate(email,password,create:creating);password="";reauth=false}
                     }.disabled(store.syncing || email.isEmpty || password.isEmpty)
-                    if MemberAPI.registration {Button(creating ? "Already a member?" : "Register"){creating.toggle()}}
+                    if MemberAPI.registration && store.member == nil {Button(creating ? "Already a member?" : "Register"){creating.toggle()}.disabled(store.syncing)}
                 } footer:{
-                    Text(MemberAPI.registration ? "Your offline library stays separate." : "New registrations are paused while email verification is set up.")
+                    Text(creating ? "Use your own email and save a password of at least 12 characters. Email verification and password resets are unavailable during this trial." : "Your offline library stays separate.")
                 }
             }
             if !store.cloudMessage.isEmpty {Text(store.cloudMessage).foregroundStyle(.secondary)}

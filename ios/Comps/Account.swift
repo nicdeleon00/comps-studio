@@ -81,7 +81,7 @@ struct AccountError: LocalizedError {
 enum MemberAPI {
     static let base="https://fnjndkycbkfbzosqqswa.supabase.co"
     static let publishable="sb_publishable_hs7vVGS4xuL8N2teLuioGA_CH_5Teyp"
-    static let registration=false
+    static let registration=true
     static let client=URLSession(configuration:.ephemeral)
     static func post(_ path:String,body:[String:Any],token:String?=nil) async throws -> Data {
         var request=URLRequest(url:URL(string:base+path)!,timeoutInterval:20)
@@ -142,9 +142,12 @@ extension Store {
         syncing=true; defer {syncing=false}
         do {
             if create && !MemberAPI.registration {throw AccountError("Registration is paused.")}
+            if create && password.count < 12 {throw AccountError("Choose a password with at least 12 characters.")}
             let data=try await MemberAPI.post(create ? "/auth/v1/signup" : "/auth/v1/token?grant_type=password",
                 body:["email":email.trimmingCharacters(in:.whitespacesAndNewlines),"password":password])
-            if create {cloudMessage="Confirm your email and sign in.";return}
+            if create && (try? JSONDecoder().decode(MemberSession.self,from:data)) == nil {
+                cloudMessage="Confirm your email and sign in.";return
+            }
             try await openMember(JSONDecoder().decode(MemberSession.self,from:data))
         } catch { cloudMessage=error.localizedDescription }
     }
