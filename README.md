@@ -1,0 +1,93 @@
+# Comps Studio
+
+An independent Pokémon collection tracker for the web and iPhone. The implementation is new. The original handoff supplied product context, the public data URLs and the CSV field definitions. This version does not read the old Supabase account, write to the old deployment or require private keys.
+
+[Live desktop preview](docs/previews/live.png) · [Mobile web preview](docs/previews/mobile-web.png) · [Card details](docs/previews/detail-web.png) · [Native iPhone](docs/previews/iPhone.png) · [Dark appearance](docs/previews/iPhone-dark.png)
+
+## Live deployment
+
+[Open the public price guide](https://comps-studio.keenwave262144.chatgpt.site/) · [Market status](https://comps-studio.keenwave262144.chatgpt.site/feed/status.json) · [Builds](https://github.com/nicdeleon00/comps-studio/actions)
+
+[Publish market](.github/workflows/market.yml) runs on GitHub at 19:17 UTC daily and after changes to the site or publisher. The scheduler can start late. It requests current prices directly from Open TCG, records a daily observation per priced printing, rebuilds the movers and verifies coverage before publication. Missing quotes retain previous values. Studio reads the previous snapshot from the hosting bucket. The original site supplied the one-time historical baseline only.
+
+The [edge gateway](hosting/index.js) serves one verified release at a time. The publisher stages the built web files and market data, checks upload sizes, then switches the release pointer. Public reads cannot access the state files or modify a release. The shared STUDIO_PUBLISH_KEY lives in GitHub Actions and Sites secrets. The gateway itself is deployed separately with Sites. [Market health](.github/workflows/health.yml) checks the published timestamp, provider freshness and all three product feeds daily at 02:43 UTC. Check GitHub Actions for failures.
+
+## Open it on Windows
+
+Open **Comps.html** in Edge or Chrome. The standalone file includes the app, fonts, catalog, a selection of product art, and featured price histories. The **dist** directory is a second build for a normal static web server. Both are included in the release ZIP.
+
+1. Press **Ctrl K** to find a card. Try **Charizard 199/165** or **Umbreon 215**. Filter for English, Japanese or sealed products.
+2. Open a product, select its printing, then choose **Add to collection**. Use the same binder name to group entries. Each copy of a graded card can have a manual value.
+3. Star an item and enter a target to track it under the bell. Alerts are evaluated on the device when the catalog changes. The app does not send push notifications.
+4. Select a holding in **Collection** to change it or record a sale. Enter a total sale price and total costs. The 13% fee button is an editable estimate. **Sales** lets you undo an entry. A reversal returns the copies as a separate lot to preserve intervening edits.
+5. Use **Trade** to compare two sides including cash. Copy a proposal to share it yourself. No message is sent or inventory transferred.
+
+Browser storage belongs to the browser profile and page location. Moving the HTML file, clearing browser data, or switching to the hosted version can result in a different local library. Use **Settings → Back up** before changing locations.
+
+## Bring over a collection
+
+The **web app** accepts the Comps collection CSV described in the handoff. Open **Settings → Choose collection CSV**. The preview checks product IDs, exact set/name/number matches, printings, quantities and costs. Review skipped rows and verify the matches before pressing Import. Existing product, printing, condition and grade combinations are skipped by default. Prices from a CSV are ignored. Source notes and manual raw-card overrides stay in the original CSV. Keep the original export. This importer also reads the new collection CSV and rejects sales spreadsheets.
+
+**Settings → Back up** on the web creates a Comps Studio JSON file. On iPhone choose **Discover → Settings → Restore from file**. The same process works in reverse. A restore replaces the destination library after confirmation. Back up the destination first. These files contain private cost and sale information. The JSON format is specific to Studio and is separate from the old app's internal backup.
+
+There is no automatic account sync. Duplicate checks, binders, watch targets and sales are local. Automatic peer matching, online chat, retailer stock polling, eBay searches and the Marketplace extension are outside this build.
+
+## Run the native app
+
+The native target is **Comps Studio** (`com.comps.studio`, iPhone, iOS 17+). It uses SwiftUI, Swift Charts, AVFoundation and Apple Vision. No third-party Swift packages are required.
+
+- **Mac**. Keep `ios/` and `public/` beside one another. Open [Comps.xcodeproj](ios/Comps.xcodeproj) in Xcode, select the Comps scheme and choose an iPhone simulator. For a real phone select your own signing team, set a unique bundle identifier if necessary, then run the target.
+- **Windows with access to GitHub Actions**. The included [workflow](.github/workflows/verify.yml) runs on a remote Mac. Use **Actions → Build Comps → Run workflow**. Its iPhone job builds a simulator app, checks product lookup, OCR matching, money, sales and backup logic, captures a screenshot and packages an unsigned device IPA. The IPA requires your own signing or sideloading process.
+- **Local Mac command**. From the project root, run the following to compile for the simulator.
+
+```sh
+xcodebuild -project ios/Comps.xcodeproj -scheme Comps -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath Build CODE_SIGNING_ALLOWED=NO build
+```
+
+### Scanning
+
+Open **Scan**. Tap the camera view to focus, or pick a photo. Choose **Single**, **2 × 2**, **3 × 3** or **3 × 4**. For binder photos, align the page upright and fill the frame evenly. The recognizer detects card corners, corrects perspective, compares against bundled artwork, and reads English text with Vision. Binder photos use fixed cells. Misaligned pages, reflective sleeves, unclear text and unnumbered cards can give incorrect or missing results. Set language and slab grades manually. The scanner does not authenticate a card.
+
+**Auto** reads a single card repeatedly and suppresses an immediately repeated match. For identical copies, use separate manual captures. In **Review**, tap any result to replace it or swipe to remove. Review saves the first listed printing with your selected condition. Edit individual copies afterward for alternative finishes and grades. Only product IDs persist in the review tray. The app does not transmit camera images.
+
+### What to check on a device
+
+- Confirm camera permission, focus, zoom, choosing a photo, repeated captures and the four layouts. Try a duplicate and one intentionally unreadable pocket.
+- Confirm switching away from Scan stops the camera, and that the tray survives a relaunch.
+- Check chart scrubbing, Dynamic Type, VoiceOver, light and dark appearances, price refresh and offline startup.
+- Restore a test web backup, edit a holding and export back to the browser.
+
+## Sources and refresh
+
+The bundled feed from **December 27, 2026 UTC** has 28,444 English cards, 28,297 Japanese cards and 2,115 sealed products. The catalog has 58,856 products, including unpriced entries. The bundle includes 69 images and 61 product histories. Additional art and history require a connection. The curated shelves are editorial selections. Movers use the actual first and last available points of the chosen calendar window. Earlier history can reflect a source change on December 18, 2026. Japanese price history accumulates from the first Studio observation. Graded prices require manual estimates. Unknown prices are excluded from totals. Gain uses only copies with both cost and value.
+
+- [Studio price data](https://comps-studio.keenwave262144.chatgpt.site/feed/status.json) supplies both clients. Cached observations may be older when a quote is unavailable.
+- [Open TCG API](https://openapi.tcgtracking.com/) is used for direct per-set price comparisons. English and Japanese categories are 3 and 85. The low ask is not a completed sale.
+- Product images come from TCGplayer's image CDN. All marks and card images belong to their respective owners. See [artwork and generation notes](docs/Artwork.md).
+
+## Rebuild and test
+
+Use Node 24 from the project root.
+
+```sh
+npm ci
+npm run dev
+npm test
+npm run portable
+node node_modules/playwright-core/cli.js install chromium
+node tests/browser.mjs
+node tests/browser.mjs --portable
+node tests/live.mjs
+```
+
+**npm run refresh** runs a preview refresh in .work/market without publishing. Rebuild the web and iOS targets to ship a new bundled snapshot. Use **npm run build** for just the static site. The browser tests run against local files with external requests blocked. Set `CHROME_PATH` to use an existing Chromium executable.
+
+The home screen is [web/Discover.tsx](web/Discover.tsx) and [ios/Comps/Discover.swift](ios/Comps/Discover.swift). The data adapters are [web/feed.ts](web/feed.ts) and [ios/Comps/Catalog.swift](ios/Comps/Catalog.swift). Backups encode money as integer cents and dates as Unix milliseconds. Keep the versioned fields in [web/model.ts](web/model.ts) and [ios/Comps/Library.swift](ios/Comps/Library.swift) compatible.
+
+## Verification in this handoff
+
+The local build passed 14 tests and Chromium checks against the standalone and static builds. The live test requires internet access. It checks the comparison API, history, movers, six viewport widths and saved prices during a simulated outage. The daily health check also compares every mover with its published history.
+
+Remote Xcode runs compile the iPhone and simulator targets and exercise reference images, library operations, and the live feed. A real device is still required to verify camera handling, glare and haptics. The IPA is unsigned.
+
+[The verified Xcode run](https://github.com/nicdeleon00/comps-studio/actions/runs/52219174660) reopened 59,282 live products from disk. The scanner returned the correct product ID for 13 of 20 bundled English and Japanese reference images. These are clean images from the reference collection. This test does not measure camera accuracy. The artwork matcher only covers bundled card images, and the text fallback reads English. Always check the language, collector number and printing before saving.
