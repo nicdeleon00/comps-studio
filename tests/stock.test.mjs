@@ -25,3 +25,46 @@ test('recurring phantom counts are learned even with repeated zero resets', () =
   assert.equal(series(...history, 0, 0, 5, 5).rise, null)
   assert.equal(series(...history, 0, 0, 5, 5, 12, 11).rise.from, 5)
 })
+
+import { restocks, matches, deliver } from '../tools/notify.mjs'
+import gateway from '../hosting/index.js'
+test('one push for two products, excludes far stores, expired, pre-subscription and replay', async () => {
+  const at = 10 * hour
+  const items = ['a', 'b'].map((upc) => ({ upc, name: upc, state: { at, rise: { at } } }))
+  const data = {
+    at,
+    stores: [
+      { id: 1, address: 'A', items },
+      { id: 2, address: 'B', items },
+    ],
+  }
+  data.events = restocks({}, data)
+  assert.equal(data.events.length, 2)
+  assert.deepEqual(restocks(data, data), data.events)
+  const device = { token: 'test', stores: [1], since: at - 1 }
+  assert.equal(matches(device, data).length, 1)
+  assert.equal(matches({ ...device, stores: [3] }, data).length, 0)
+  assert.equal(matches(device, { ...data, at: at + 4 * hour }).length, 0)
+  let calls = 0
+  const api = async (path, body) => {
+    if (path === 'devices') return [device]
+    device.since = body.at
+  }
+  const fake = async (d, events) => {
+    calls++
+    assert.deepEqual(events[0].names, ['a', 'b'])
+    return 200
+  }
+  await deliver(data, null, api, fake)
+  assert.equal(calls, 0)
+  await deliver(data, 'test', api, fake)
+  await deliver(data, 'test', api, fake)
+  assert.equal(calls, 1)
+  assert.equal(matches(device, data).length, 0)
+})
+test('unauthenticated requests cannot write or list push subscriptions', async () => {
+  const req = (path, method) => gateway.fetch(new Request('https://example.org/' + path, { method }), {})
+  assert.equal((await req('stock/subscription', 'POST')).status, 401)
+  assert.equal((await req('_studio/devices', 'GET')).status, 403)
+  assert.equal((await req('_studio/receipt', 'POST')).status, 403)
+})
