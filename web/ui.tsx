@@ -185,7 +185,7 @@ export function Segments<T extends string>({
   return (
     <div className="segments">
       {items.map(([k, s]) => (
-        <button key={k} aria-pressed={value === k} onClick={() => set(k)}>
+        <button type="button" key={k} aria-pressed={value === k} onClick={() => set(k)}>
           {s}
         </button>
       ))}

@@ -68,3 +68,44 @@ test('unauthenticated requests cannot write or list push subscriptions', async (
   assert.equal((await req('_studio/devices', 'GET')).status, 403)
   assert.equal((await req('_studio/receipt', 'POST')).status, 403)
 })
+
+import { nearbyStores, mergeCounts } from '../hosting/index.js'
+test('ZIP search filters by distance, sorts stores and preserves leading zeros', () => {
+  const grid = {
+    '32,-98': [
+      [10, 'Far', '01001', 32.8, -97.3],
+      [2, 'Near', '01001', 32.61, -97.3],
+      [20, 'Outside', '01001', 32.99, -97.3],
+    ],
+  }
+  const places = { '01001': ['Test', 'TX', 32.6, -97.3] }
+  assert.equal(nearbyStores('foo', 25, places, grid), null)
+  assert.deepEqual(
+    nearbyStores('01001', 10, places, grid).stores.map((s) => s.id),
+    [2],
+  )
+  assert.deepEqual(
+    nearbyStores('01001', 25, places, grid).stores.map((s) => s.id),
+    [2, 10],
+  )
+})
+test('scheduled refresh rejects stale replies and preserves missed readings', () => {
+  const now = 4 * hour
+  const state = observe(null, 2, now - hour)
+  const data = {
+    at: now - hour,
+    stores: [{ id: 1, items: Array.from({ length: 41 }, (_, id) => ({ upc: String(id), state })) }],
+  }
+  const batch = {
+    at_ms: now,
+    counts: Object.fromEntries(Array.from({ length: 40 }, (_, i) => ['1:' + i, 4])),
+  }
+  assert.throws(() => mergeCounts(data, { at_ms: now, counts: {} }, now))
+  assert.throws(() => mergeCounts(data, batch, now + hour))
+  const fresh = mergeCounts(data, batch, now)
+  assert.equal(fresh.stores[0].items[40].state.at, now - hour)
+  assert.equal(fresh.stores[0].items[0].state.at, now)
+  assert.equal(fresh.events.length, 0)
+  assert.equal(mergeCounts(fresh, batch, now), fresh)
+  assert.equal(mergeCounts(fresh, { ...batch, at_ms: now + hour }, now + hour).events.length, 1)
+})

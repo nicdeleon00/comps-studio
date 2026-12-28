@@ -1,15 +1,7 @@
 import { connect } from 'node:http2'
 import { sign } from 'node:crypto'
 const hour = 3600000
-export function restocks(previous, data) {
-  const events = (previous.events || []).filter((e) => data.at - e.at <= 31 * 24 * hour)
-  for (const shop of data.stores) {
-    const items = shop.items.filter((i) => i.state?.rise?.at === data.at).map((i) => i.upc)
-    if (items.length && !events.some((e) => e.at === data.at && e.store === shop.id))
-      events.push({ at: data.at, store: shop.id, items })
-  }
-  return events
-}
+export { restocks } from '../hosting/index.js'
 export function matches(device, data) {
   return data.events.flatMap((e) => {
     if (e.at <= device.since || data.at - e.at > 3 * hour || !device.stores.includes(e.store)) return []

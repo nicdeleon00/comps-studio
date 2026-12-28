@@ -433,3 +433,90 @@
     gap: 3px;
   }
 }
+
+.zipForm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.zipForm input {
+  width: 108px;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+}
+.zipForm .segments button {
+  min-height: 42px;
+}
+.stock .storeLink {
+  display: block;
+  text-align: left;
+  font: inherit;
+  letter-spacing: inherit;
+  min-height: 46px;
+  color: var(--ink);
+}
+.storeLink small {
+  display: block;
+  color: var(--orange);
+  font: 12px var(--mono);
+  letter-spacing: 0;
+  margin-top: 5px;
+}
+.storeLink:hover {
+  color: var(--orange);
+}
+.stockLine {
+  width: 100%;
+  display: block;
+  touch-action: pan-y;
+}
+.stock .restockGraph label select {
+  display: block;
+  width: 100%;
+  margin: 8px 0 18px;
+}
+
+.stock .restockGraph select {
+  color: var(--ink);
+  font-size: 16px;
+}
+.stock .restockGraph option {
+  background: var(--panel);
+  color: var(--ink);
+}
+.stock .storeLink small {
+  font-weight: 500;
+}
+.zipForm input {
+  font-size: 16px;
+  min-width: 94px;
+}
+@media (max-width: 600px) {
+  .zipForm {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .zipForm input,
+  .zipForm > .primary,
+  .zipForm > .secondary {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+  }
+  .zipForm > .secondary,
+  .zipForm > .primary {
+    font-size: 14px;
+    padding: 0 8px;
+  }
+  .zipForm .segments button {
+    padding-inline: 4px;
+    flex: 1;
+    white-space: nowrap;
+  }
+  .zipForm .segments {
+    width: 100%;
+    display: flex;
+  }
+}

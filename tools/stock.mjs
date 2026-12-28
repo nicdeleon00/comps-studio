@@ -1,6 +1,6 @@
-import { restocks, credentials, deliver } from './notify.mjs'
+import { observe, restocks } from '../hosting/index.js'
+import { credentials, deliver } from './notify.mjs'
 import { setTimeout as wait } from 'node:timers/promises'
-const hour = 3600000
 const stores = [
   [4483, '1000 Sycamore School Rd', '76134', 32.635971, -97.334516],
   [1379, '5721 Crowley Road', '76134', 32.663081, -97.347453],
@@ -20,43 +20,7 @@ const products = {
   728192558375: '15-card pack',
   728192507083: 'Evolutions mini packs',
 }
-// Each store/UPC has its own history. Keep at most one sample per 30 minutes.
-export function observe(prev, count, at) {
-  if (!Number.isSafeInteger(count) || count < 0 || count > 9999) throw Error('Invalid inventory')
-  const samples = (prev?.samples || []).filter(([t]) => at - t <= 14 * 24 * hour)
-  const last = samples.at(-1)
-  if (last && at - last[0] < hour / 2) return prev
-  const continuous = last && at - last[0] <= 4 * hour
-  // Learn persistent floors from independent days. Retain through short zero dips.
-  const bins = new Map()
-  for (const [t, n] of samples) {
-    if (!bins.has(n)) bins.set(n, [])
-    bins.get(n).push(t)
-  }
-  const frequent = [...bins].filter(
-    ([, ts]) => ts.length >= 6 && ts.at(-1) - ts[0] >= 48 * hour && ts.length >= samples.length * 0.25,
-  )
-  const floor = frequent.length ? Math.max(...frequent.map(([n]) => n)) : 0
-  const baseline = Math.max(floor, prev?.stable ?? count)
-  let stable = count,
-    pending = null,
-    rise = null
-  if (continuous) {
-    if (prev.rise && at - prev.rise.at <= 6 * hour && count > Math.max(floor, prev.rise.from))
-      rise = prev.rise
-    if (count > baseline) {
-      if (prev.pending && count > prev.pending.from && at - prev.pending.at <= 4 * hour) {
-        rise = { at, from: baseline }
-      } else {
-        stable = baseline
-        pending = { from: baseline, at }
-      }
-    } else if (count < baseline && (last[1] >= baseline || count > last[1])) {
-      stable = baseline
-    }
-  }
-  return { samples: [...samples, [at, count]], at, count, stable, floor, pending, rise }
-}
+export { observe }
 const origin = 'https://comps-studio.keenwave262144.chatgpt.site'
 async function poll() {
   const key = process.env.STUDIO_PUBLISH_KEY

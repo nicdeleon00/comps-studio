@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['tools/stock.mjs','tools/notify.mjs','.github/workflows/stock.yml']
+    paths: ['hosting/index.js','tools/stock.mjs','tools/notify.mjs','.github/workflows/stock.yml']
 permissions:
   contents: read
 concurrency:
@@ -26,11 +26,11 @@ jobs:
           node --input-type=module <<'JS'
           import {appendFileSync} from 'node:fs'
           let due=true
-          if(process.env.TRIGGER==='schedule'){
+          if(process.env.TRIGGER!=='workflow_dispatch'){
             const r=await fetch('https://comps-studio.keenwave262144.chatgpt.site/feed/stock.json',{signal:AbortSignal.timeout(15000)})
             if(r.ok){
               const {at}=await r.json()
-              due=!at||Date.now()-at>=55*60000
+              due=!at||Date.now()-at>=90*60000
             }
           }
           appendFileSync(process.env.GITHUB_OUTPUT,'poll='+due+'\n')
