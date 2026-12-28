@@ -5,7 +5,7 @@ app=Payload/Comps.app
 test -x "$app/Comps"
 test "$(plutil -extract DTPlatformName raw "$app/Info.plist")" = iphoneos
 test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = com.comps.studio
-lipo -verify_arch arm64 "$app/Comps"
+lipo "$app/Comps" -verify_arch arm64
 plutil -convert xml1 "$app/Info.plist"
 plutil -lint "$app/Info.plist"
 codesign --force --sign - --timestamp=none "$app"
