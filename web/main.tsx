@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom'
 import { useEffect, useMemo, useRef, useState, useDeferredValue } from 'react'
 import {
   Compass,
+  Store,
   LibraryBig,
   Search,
   Star,
@@ -47,6 +48,7 @@ const tabs = [
   ['sets', 'Sets', Layers],
   ['watchlist', 'Watchlist', Star],
   ['trade', 'Trade', ArrowLeftRight],
+  ['stock', 'Stock', Store],
 ] as const
 const readRoute = () => location.hash.slice(1) || 'discover'
 type SearchMemory = { query: string; type: Category | 'all'; limit: number; scroll: number }

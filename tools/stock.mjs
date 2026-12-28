@@ -1,3 +1,4 @@
+import { restocks, credentials, deliver } from './notify.mjs'
 import { setTimeout as wait } from 'node:timers/promises'
 const hour = 3600000
 const stores = [
@@ -99,6 +100,15 @@ async function poll() {
     console.log(id, items.map((i) => i.state?.count ?? '?').join(' '))
   }
   if (valid < stores.length * Object.keys(products).length * 0.7) throw Error('Insufficient DG coverage')
+  data.events = restocks(prev, data)
+  data.startedAt = prev.startedAt || prev.at || data.at
+  let jwt = null
+  try {
+    jwt = credentials()
+  } catch {
+    console.warn('Invalid Apple signing configuration')
+  }
+  data.pushReady = !!jwt
   if (process.argv.includes('--publish')) {
     if (!key) throw Error('No publisher key')
     const r = await fetch(origin + '/_studio/stock', {
@@ -108,6 +118,18 @@ async function poll() {
       redirect: 'error',
     })
     if (!r.ok) throw Error('Stock publish ' + r.status)
+    await deliver(data, jwt, async (path, body) => {
+      const reply = await fetch(origin + '/_studio/' + path, {
+        method: body ? 'POST' : 'GET',
+        headers: { 'X-Studio-Key': key, 'Content-Type': 'application/json' },
+        body: body ? JSON.stringify(body) : undefined,
+        redirect: 'error',
+        signal: AbortSignal.timeout(15000),
+      })
+      if (!reply.ok) throw Error('Notification service unavailable')
+      return reply.json()
+    })
+    if (!jwt && process.env.APNS_KEY) throw Error('Check Apple configuration')
   } else {
     const { writeFile } = await import('node:fs/promises')
     await writeFile('.work/stock.json', JSON.stringify(data))

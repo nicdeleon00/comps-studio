@@ -13,7 +13,114 @@ type Item = {
   }
 }
 type Store = { id: number; address: string; zip: string; lat: number; lon: number; items: Item[] }
-type Data = { at: number; stores: Store[] }
+type EventRow = { at: number; store: number; items: string[] }
+type Data = { at: number; stores: Store[]; events?: EventRow[]; startedAt?: number }
+const central = 'America/Chicago'
+const fullDay = new Intl.DateTimeFormat('en-US', { timeZone: central, month: 'short', day: 'numeric' })
+const clock = new Intl.DateTimeFormat('en-US', { timeZone: central, hour: 'numeric', minute: '2-digit' })
+function History({ data }: { data: Data }) {
+  const [range, period] = useState('7'),
+    [store, choose] = useState(0),
+    [focus, select] = useState('')
+  const now = Date.now()
+  const today = fullDay.format(now)
+  // Anchor at midday Central before walking across daylight saving transitions.
+  const anchor = Date.parse(
+    new Intl.DateTimeFormat('sv-SE', { timeZone: central }).format(now) + 'T18:00:00Z',
+  )
+  const days = Array.from({ length: Number(range) }, (_, i) => {
+    const day = fullDay.format(anchor - (Number(range) - 1 - i) * 86400000)
+    return {
+      day,
+      events: (data.events || []).filter(
+        (e) => (!store || e.store === store) && fullDay.format(e.at) === day,
+      ),
+    }
+  })
+  const total = days.reduce((sum, d) => sum + d.events.length, 0)
+  const max = Math.max(1, ...days.map((d) => d.events.length))
+  const current =
+    days.find((d) => d.day === focus) ?? days.filter((d) => d.events.length).at(-1) ?? days.at(-1)!
+  return (
+    <article className="restockGraph">
+      <div className="graphHead">
+        <h2>Restock history</h2>
+        <Segments
+          items={[
+            ['7', '7D'],
+            ['30', '30D'],
+          ]}
+          value={range}
+          set={(r) => {
+            period(r)
+            select('')
+          }}
+        />
+      </div>
+      <div className="graphHead">
+        <span>
+          <b>{total}</b> likely {total === 1 ? 'restock' : 'restocks'}
+        </span>
+        <select
+          aria-label="Chart store"
+          value={store}
+          onChange={(e) => {
+            choose(Number(e.target.value))
+            select('')
+          }}
+        >
+          <option value={0}>All stores</option>
+          {data.stores.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.address}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="bars">
+        {days.map(({ day, events }, i) => (
+          <button
+            key={day}
+            title={day + ' · ' + events.length}
+            aria-label={day + ', ' + events.length + ' likely restocks'}
+            aria-pressed={current.day === day}
+            onClick={() => select(day)}
+          >
+            <i style={{ height: events.length ? (80 * events.length) / max + '%' : '2px' }}>
+              {!!events.length && <strong>{events.length}</strong>}
+            </i>
+            {(range === '7' || i === 0 || i === 29 || i % 6 === 0) && (
+              <small>{range === '7' ? day.split(' ')[1] : day}</small>
+            )}
+          </button>
+        ))}
+      </div>
+      <div className="eventList" aria-live="polite">
+        <b>{current.day === today ? 'Today' : current.day}</b>
+        {current.events.length === 0
+          ? total
+            ? ' · No recorded increases'
+            : ' · Waiting for a sustained increase'
+          : current.events.map((e) => {
+              const shop = data.stores.find((s) => s.id === e.store)
+              return (
+                <div key={e.at + '-' + e.store}>
+                  <time>{clock.format(e.at)}</time> {shop?.address} ·{' '}
+                  {shop?.items
+                    .filter((i) => e.items.includes(i.upc))
+                    .map((i) => i.name)
+                    .join(', ')}
+                </div>
+              )
+            })}
+      </div>
+      <small>
+        Tracking since {fullDay.format(data.startedAt || data.at)} · One event per store per check · Central
+        time
+      </small>
+    </article>
+  )
+}
 const hour = 3600000
 function status({ state: s }: Item, now: number) {
   if (!s || now - s.at > 3 * hour) return 'Stale'
@@ -120,6 +227,7 @@ export function Stock() {
       {pos && stores.length > 0 && dist(stores[0]) > 15 && (
         <p>Coverage is currently limited to south Fort Worth.</p>
       )}
+      {data && <History data={data} />}
       <Segments
         items={[
           ['all', 'All products'],
