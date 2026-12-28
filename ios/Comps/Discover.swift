@@ -1,5 +1,7 @@
 import SwiftUI
-import SafariServices
+import Charts
+import CoreLocation
+import UserNotifications
 
 private struct Stripes: View {
     var body: some View {
@@ -81,7 +83,7 @@ struct Spotlight: View {
 }
 
 struct DiscoverScreen: View {
-    @State private var stockOpen = false
+    @ObservedObject private var alerts = StockAlerts.shared
     @EnvironmentObject private var store: Store
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var channel = Channel.en
@@ -99,6 +101,10 @@ struct DiscoverScreen: View {
                     Stripes()
                     Text("Comps").font(.system(size:32,weight:.black)).italic().tracking(-2)
                     Spacer()
+                    Button { alerts.open = true } label: {
+                        Label("Stock",systemImage:"storefront").font(.subheadline.bold())
+                            .padding(.horizontal,10).frame(height:38).background(Color.ember.opacity(0.16),in:Capsule())
+                    }.accessibilityLabel("Dollar General stock")
                     Button { store.route = 3 } label: {
                         Image(systemName:store.reached.isEmpty ? "bell" : "bell.badge.fill")
                             .frame(width:40,height:44)
@@ -168,8 +174,8 @@ struct DiscoverScreen: View {
                     Button(expanded ? "Show fewer" : "View all movers") { expanded.toggle() }.font(.subheadline.bold())
                 }.padding(.horizontal)
                 VStack(alignment:.leading,spacing:14) {
-                    Button { stockOpen = true } label: { SectionTitle("Dollar General · 76134","storefront") }
-                        .sheet(isPresented:$stockOpen) { StockSheet().ignoresSafeArea() }
+                    Button { alerts.open = true } label: { SectionTitle("Dollar General · 76134","storefront") }
+
                     NavigationLink { SetsScreen() } label: { SectionTitle("Set library","square.grid.2x2") }
                     NavigationLink { TradeScreen() } label: { SectionTitle("Trade desk","arrow.left.arrow.right") }
                     Divider()
@@ -186,6 +192,7 @@ struct DiscoverScreen: View {
         .background(scheme == .light ? Color(red:0.978,green:0.974,blue:0.952) : Color(red:0.06,green:0.07,blue:0.085))
         .toolbar(.hidden, for:.navigationBar)
         .animation(reduced ? nil : .snappy(duration:0.25),value:channel)
+        .sheet(isPresented:$alerts.open) { StockSheet() }
         .sheet(isPresented:$settings) { SettingsScreen() }
         .refreshable { await store.refresh() }
     }
@@ -273,9 +280,277 @@ struct SetDetail: View {
     }
 }
 
-private struct StockSheet:UIViewControllerRepresentable {
-    func makeUIViewController(context:Context) -> SFSafariViewController {
-        SFSafariViewController(url:URL(string:"https://comps-studio.keenwave262144.chatgpt.site/#stock")!)
+
+private let stockHost = "https://comps-studio.keenwave262144.chatgpt.site"
+private let stockHour = 3600000.0
+private struct Inventory: Decodable {
+    let at:Double
+    let stores:[Shop]
+    let pushReady:Bool?
+    let events:[Event]?
+    struct Event:Decodable { let at:Double; let store:Int }
+    struct Shop:Decodable,Identifiable {
+        let id:Int
+        let address:String
+        let lat,lon:Double
+        let items:[Product]
     }
-    func updateUIViewController(_ uiViewController:SFSafariViewController, context:Context) {}
+    struct Product:Decodable,Identifiable {
+        let upc,name:String
+        let state:Reading?
+        var id:String {upc}
+        var label:String {
+            guard let s=state,Date().timeIntervalSince1970*1000-s.at<3*stockHour else{return "Stale"}
+            if s.count==0 {return "Out"}
+            if let rise=s.rise,Date().timeIntervalSince1970*1000-rise.at<6*stockHour {return "Likely restock"}
+            if s.count<=s.floor {return "Usual count"}
+            return s.pending==nil ? "Reported" : "Checking rise"
+        }
+    }
+    struct Signal:Decodable {let at:Double}
+    struct Reading:Decodable {
+        let at:Double
+        let count,floor:Int
+        let rise,pending:Signal?
+    }
+}
+
+final class StockDelegate:NSObject,UIApplicationDelegate,UNUserNotificationCenterDelegate {
+    func application(_ application:UIApplication,didFinishLaunchingWithOptions options:[UIApplication.LaunchOptionsKey:Any]?=nil)->Bool {
+        UNUserNotificationCenter.current().delegate=self
+        return true
+    }
+    func application(_ application:UIApplication,didRegisterForRemoteNotificationsWithDeviceToken token:Data) {
+        Task { @MainActor in await StockAlerts.shared.register(token.map{String(format:"%02x",$0)}.joined()) }
+    }
+    func application(_ application:UIApplication,didFailToRegisterForRemoteNotificationsWithError error:Error) {
+        Task { @MainActor in StockAlerts.shared.message="Push registration failed. Check your connection and app signing." }
+    }
+    func userNotificationCenter(_ center:UNUserNotificationCenter,willPresent notification:UNNotification) async -> UNNotificationPresentationOptions { [.banner,.sound] }
+    func userNotificationCenter(_ center:UNUserNotificationCenter,didReceive response:UNNotificationResponse) async {
+        await MainActor.run { StockAlerts.shared.show() }
+    }
+}
+
+@MainActor final class StockAlerts:ObservableObject {
+    static let shared=StockAlerts()
+    @Published var open=false
+    @Published var message=""
+    @Published var active:[Int]=[]
+    private var wanted:[Int]=[]
+    private weak var store:Store?
+    private var owner=""
+    private let defaults=UserDefaults.standard
+    func show(){store?.route=0;open=true}
+    func restore(_ app:Store) {
+        store=app
+        guard let session=app.member else{return}
+        owner=session.user.id
+        active=defaults.array(forKey:"stock."+owner) as? [Int] ?? []
+        wanted=active
+        if !active.isEmpty {UIApplication.shared.registerForRemoteNotifications()}
+    }
+    func enable(_ ids:[Int],app:Store) async {
+        guard let session=app.member,!ids.isEmpty else{return}
+        store=app
+        owner=session.user.id
+        do {
+            guard try await UNUserNotificationCenter.current().requestAuthorization(options:[.alert,.sound]) else{
+                message="Allow notifications in iPhone Settings to receive alerts.";return
+            }
+            wanted=ids
+            message="Connecting to Apple…"
+            UIApplication.shared.registerForRemoteNotifications()
+        } catch {message="Couldn’t request notifications. Try again."}
+    }
+    private func save(_ session:MemberSession,_ token:String,_ ids:[Int]) async throws {
+        var request=URLRequest(url:URL(string:stockHost+"/stock/subscription")!,timeoutInterval:15)
+        request.httpMethod="POST"
+        request.setValue("Bearer "+session.access_token,forHTTPHeaderField:"Authorization")
+        request.setValue("application/json",forHTTPHeaderField:"Content-Type")
+        #if DEBUG
+        let sandbox=true
+        #else
+        let sandbox=false
+        #endif
+        request.httpBody=try JSONSerialization.data(withJSONObject:["token":token,"stores":ids,"sandbox":sandbox])
+        let (_,response)=try await MemberAPI.client.data(for:request)
+        guard (response as? HTTPURLResponse)?.statusCode==200 else{throw URLError(.badServerResponse)}
+        defaults.set(ids,forKey:"stock."+session.user.id)
+        if owner==session.user.id {active=ids; message=ids.isEmpty ? "Alerts off." : "Watching \(ids.count) stores."}
+    }
+    func register(_ token:String) async {
+        guard let session=store?.member,session.user.id==owner,!wanted.isEmpty else{return}
+        do {try await save(session,token,wanted)} catch {message="Couldn’t save alerts. Check sign-in and try again."}
+    }
+    func disable(_ session:MemberSession) async {
+        wanted=[]
+        do {try await save(session,"",[]);UIApplication.shared.unregisterForRemoteNotifications()}
+        catch {message="Couldn’t turn off alerts. Please retry."}
+    }
+    func signOut(_ session:MemberSession) async {
+        guard !active.isEmpty else{return}
+        UIApplication.shared.unregisterForRemoteNotifications()
+        active=[];wanted=[];message=""
+        defaults.removeObject(forKey:"stock."+session.user.id)
+        try? await save(session,"",[])
+    }
+}
+
+private final class StoreLocation:NSObject,ObservableObject,CLLocationManagerDelegate {
+    private let manager=CLLocationManager()
+    @Published var point:CLLocation?
+    @Published var issue=""
+    private var requested=false
+    func locate(){
+        if point != nil { point=nil;issue="";return }
+        requested=true;issue="Locating…"
+        manager.delegate=self
+        manager.desiredAccuracy=kCLLocationAccuracyHundredMeters
+        if manager.authorizationStatus == .notDetermined {manager.requestWhenInUseAuthorization()}
+        else {locationManagerDidChangeAuthorization(manager)}
+    }
+    func locationManagerDidChangeAuthorization(_ manager:CLLocationManager){
+        guard requested else{return}
+        switch manager.authorizationStatus {
+        case .authorizedAlways,.authorizedWhenInUse: manager.requestLocation()
+        case .restricted,.denied: issue="Location is off. Showing 76134.";requested=false
+        default:break
+        }
+    }
+    func locationManager(_ manager:CLLocationManager,didUpdateLocations locations:[CLLocation]){
+        point=locations.last;issue="";requested=false
+    }
+    func locationManager(_ manager:CLLocationManager,didFailWithError error:Error){
+        issue="Location unavailable. Showing 76134.";requested=false
+    }
+}
+
+private struct StockSheet:View {
+    @EnvironmentObject private var app:Store
+    @Environment(\.dismiss) private var dismiss
+    @ObservedObject private var alerts=StockAlerts.shared
+    @StateObject private var location=StoreLocation()
+    @State private var snapshot:Inventory?
+    @State private var errorText=""
+    @State private var radius=5
+    @State private var days=7
+    @State private var storeID=0
+    @State private var onlyRises=false
+    private func miles(_ shop:Inventory.Shop)->Double {
+        let origin=location.point ?? CLLocation(latitude:32.65,longitude:-97.34)
+        return origin.distance(from:CLLocation(latitude:shop.lat,longitude:shop.lon))/1609.344
+    }
+    private func refresh() async {
+        do {
+            let data=try await Catalog.download(stockHost+"/feed/stock.json")
+            snapshot=try JSONDecoder().decode(Inventory.self,from:data)
+            errorText=""
+        } catch {errorText="Couldn’t update inventory. Pull down to retry."}
+    }
+    var body:some View {
+        NavigationStack {
+            List {
+                if !errorText.isEmpty {Text(errorText)}
+                if let data=snapshot {
+                    let shops=data.stores.sorted{miles($0)<miles($1)}
+                    Section {
+                        HStack {
+                            Label(location.point == nil ? "76134" : "Your area",systemImage:"storefront")
+                            Spacer()
+                            Button(location.point == nil ? "Near me" : "Reset"){location.locate()}
+                        }
+                        if !location.issue.isEmpty {Text(location.issue)}
+                        Picker("Distance",selection:$radius) {
+                            ForEach([2,5,10,25],id:\.self) { r in Text("\(r) mi").tag(r) }
+                        }.pickerStyle(.segmented)
+                    } header:{Text("Dollar General · Fort Worth")} footer:{
+                        Text("Checked \(Date(timeIntervalSince1970:data.at/1000).formatted(date:.abbreviated,time:.shortened)) · Hourly")
+                    }
+                    let nearby=shops.filter{miles($0)<=Double(radius)}
+                    if nearby.isEmpty { Text("No tracked stores in range. Try a wider area or reset to 76134.") }
+                    else {
+                        notifications(data,nearby.map{$0.id})
+                        history(data,nearby)
+                        Toggle("Recent restocks only",isOn:$onlyRises)
+                        let shown=nearby.filter{shop in !onlyRises || shop.items.contains{$0.label=="Likely restock"}}
+                        if shown.isEmpty { Text("No likely restocks in the last six hours.") }
+                        ForEach(shown){shop in shopSection(shop)}
+                    }
+                } else if errorText.isEmpty { ProgressView("Checking nearby stores") }
+            }
+            .navigationTitle("Local stock")
+            .toolbar {Button("Done"){dismiss()}}
+            .refreshable {await refresh()}
+            .onChange(of:radius){storeID=0}
+            .onChange(of:location.point){storeID=0}
+            .task {
+                while !Task.isCancelled {
+                    await refresh()
+                    do {try await Task.sleep(for:.seconds(300))} catch {break}
+                }
+            }
+        }
+    }
+    private func notifications(_ data:Inventory,_ ids:[Int])->some View {
+        Section {
+            if let session=app.member {
+                if data.pushReady==true {
+                    Button {Task {await alerts.enable(ids,app:app)}} label:{
+                        Label(alerts.active.isEmpty ? "Notify me · \(ids.count) stores" : "Update alerts · \(ids.count) stores",systemImage:"bell.badge")
+                    }
+                } else {Label("Push setup pending",systemImage:"bell.slash")}
+                if !alerts.active.isEmpty {
+                    Button("Turn off alerts (\(alerts.active.count) stores)"){Task{await alerts.disable(session)}}
+                }
+                if !alerts.message.isEmpty {Text(alerts.message).font(.caption)}
+            } else {Label("Sign in for restock alerts",systemImage:"bell")}
+        } footer:{Text("Alerts follow saved stores, not your movements. Two higher readings suggest a delivery. Shelf stock can differ.")}
+    }
+    private struct Day:Identifiable {let id:Date;let count:Int}
+    private func history(_ data:Inventory,_ shops:[Inventory.Shop])->some View {
+        var calendar=Calendar(identifier:.gregorian)
+        calendar.timeZone=TimeZone(identifier:"America/Chicago")!
+        let start=calendar.startOfDay(for:Date())
+        let ids=Set(shops.map{$0.id})
+        let dates=(data.events ?? []).filter{ids.contains($0.store) && (storeID==0 || storeID==$0.store)}.map{calendar.startOfDay(for:Date(timeIntervalSince1970:$0.at/1000))}
+        let series=(0..<days).map{i -> Day in
+            let date=calendar.date(byAdding:.day,value:i-days+1,to:start)!
+            return Day(id:date,count:dates.filter{$0==date}.count)
+        }
+        return Section {
+            Picker("Store",selection:$storeID) {
+                Text("All nearby").tag(0)
+                ForEach(shops){shop in Text(shop.address).tag(shop.id)}
+            }
+            Picker("Period",selection:$days){Text("7 days").tag(7); Text("30 days").tag(30)}.pickerStyle(.segmented)
+            HStack(alignment:.firstTextBaseline){
+                Text("\(series.reduce(0){$0+$1.count})").font(.largeTitle.bold()).monospacedDigit()
+                Text("likely restocks").foregroundStyle(.secondary)
+            }
+            Chart(series){day in
+                BarMark(x:.value("Date",day.id,unit:.day),y:.value("Restocks",day.count))
+                    .foregroundStyle(Color.ember.gradient).cornerRadius(4)
+            }
+            .chartYScale(domain:0...max(2,series.map{$0.count}.max() ?? 0))
+            .chartYAxis {AxisMarks(values:.stride(by:1)){AxisGridLine();AxisValueLabel()}}
+            .chartXAxis {AxisMarks(values:.stride(by:.day,count:days==7 ? 1 : 6)){AxisValueLabel(format:.dateTime.day())}}
+            .frame(height:132)
+            if series.allSatisfy({$0.count==0}) {Text("No recorded increases yet.").font(.caption).foregroundStyle(.secondary)}
+        } header:{Text("Restock history")} footer:{Text("One event per store per check · Central time")}
+    }
+    private func shopSection(_ shop:Inventory.Shop)->some View {
+        Section {
+            ForEach(shop.items.filter{!onlyRises || $0.label=="Likely restock"}) { item in
+                HStack {
+                    VStack(alignment:.leading,spacing:4){
+                        Text(item.name).font(.subheadline.weight(.medium))
+                        Text(item.label).font(.caption).foregroundStyle(item.label=="Likely restock" ? Color.gain : Color.secondary)
+                    }
+                    Spacer()
+                    Text(item.label=="Stale" ? "—" : String(item.state?.count ?? 0)).font(.title3.bold()).monospacedDigit()
+                }
+            }
+        } header:{Text("\(shop.address) · \(miles(shop),specifier:"%.1f") mi")}
+    }
 }

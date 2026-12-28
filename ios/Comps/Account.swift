@@ -160,7 +160,7 @@ extension Store {
             member=nil;onlineBook=nil;conflict=nil;cloudMessage="";tray=[]
             book=Book()
             if FileManager.default.fileExists(atPath:path.path){book=try Book.decode(Data(contentsOf:path))}
-            Task { _ = try? await MemberAPI.post("/auth/v1/logout?scope=local",body:[:],token:session.access_token) }
+            Task { await StockAlerts.shared.signOut(session); _ = try? await MemberAPI.post("/auth/v1/logout?scope=local",body:[:],token:session.access_token) }
         } catch {failure=error.localizedDescription}
     }
     func resolveAccount(useLocal:Bool) {
