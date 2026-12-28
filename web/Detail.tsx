@@ -7,7 +7,7 @@ import { Meta, Photo, Chart, Watch, Row, Segments, Delta, useApp } from './ui.ts
 import { createLot, describe, Target } from './Collection.tsx'
 
 export function Detail({ p, initial }: { p: Product; initial?: string }) {
-  const { board, book, edit, notice, go, date, switchDay } = useApp()
+  const { board, book, edit, notice, go, date, switchDay, info } = useApp()
   const [v, setV] = useState(initial || p.variants[0][0]),
     [days, period] = useState('30')
   const variant = p.variants.find((x) => x[0] === v) || p.variants[0]
@@ -76,8 +76,21 @@ export function Detail({ p, initial }: { p: Product; initial?: string }) {
         )}
         <div className="heroValue">
           {money(cents(variant[1]))}
-          <Delta value={movement(points)} />
+          <Delta
+            value={movement(points)}
+            days={
+              points.length > 1
+                ? Math.round((Date.parse(points.at(-1)![0]) - Date.parse(points[0][0])) / 86400000)
+                : undefined
+            }
+          />
         </div>
+        {info &&
+          mode === 'ready' &&
+          variant[1] != null &&
+          line.at(-1)?.[0] !== new Date(date).toISOString().slice(0, 10) && (
+            <p role="status">No fresh quote for this printing. Showing the last available price.</p>
+          )}
         <div className="actions">
           <button className="primary grow" onClick={() => edit(createLot(p, variant[0]))}>
             <Plus size={18} /> Add to collection
@@ -122,6 +135,25 @@ export function Detail({ p, initial }: { p: Product; initial?: string }) {
           />
         </div>
         {mode === 'loading' && !points.length ? <div className="skeleton" /> : <Chart data={points} />}
+        {points.length > 1 && (
+          <div className="priceRange">
+            {(['Low', 'Median', 'High'] as const).map((label, i) => {
+              const prices = points.map((x) => x[1]).sort((a, b) => a - b),
+                mid = (prices.length - 1) / 2
+              const value = [
+                prices[0],
+                (prices[Math.floor(mid)] + prices[Math.ceil(mid)]) / 2,
+                prices.at(-1)!,
+              ][i]
+              return (
+                <div key={label}>
+                  <small>{label}</small>
+                  <b>{money(cents(value))}</b>
+                </div>
+              )
+            })}
+          </div>
+        )}
         {mode === 'offline' && <small>History offline. Showing available cached data.</small>}
         {switchDay && points[0]?.[0] < switchDay && (
           <small>Earlier prices use a different source before {switchDay}.</small>

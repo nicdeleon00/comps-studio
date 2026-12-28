@@ -1,0 +1,35 @@
+name: Market health
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '43 2 * * *'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check freshness and read all three product feeds
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict'
+          const base='https://comps-studio.keenwave262144.chatgpt.site/'
+          const get=async path=>{
+            const r=await fetch(base+path,{signal:AbortSignal.timeout(30000)})
+            assert.equal(r.status,200,path)
+            return r
+          }
+          assert.match(await (await get('')).text(),/Comps/)
+          const status=await (await get('feed/status.json')).json()
+          assert(status.ok && Date.now()-status.updatedAt<36*3600000,'Market is stale')
+          assert(Date.now()-status.providerAt<60*3600000,'Provider is stale')
+          let count=0
+          for(const file of ['index','index-ja','sealed']){
+            const data=await (await get('feed/'+file+'.json?release='+status.release)).json()
+            assert.equal(data.updatedAt,status.updatedAt)
+            count+=(data.items||data.cards).length
+          }
+          assert.equal(count,status.products)
+          console.log('Verified',status.release,count)
+          JS

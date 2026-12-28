@@ -17,19 +17,51 @@ export async function json(url: string) {
   if (!r.ok) throw Error('Feed unavailable')
   return r.json()
 }
+type Files = [IndexFile, IndexFile, BoxFile, { items: Deal[] }, Board]
+type Status = {
+  release: string
+  updatedAt: number
+  providerAt: number
+  successful: number
+  sets: number
+  carriedSets: string[]
+  noQuotes?: number
+}
+const cacheName = 'studio-prices-v1'
+const cacheKey = remote + 'last-complete'
+async function snapshot(
+  info: Status | null,
+  url: string,
+  version: string,
+): Promise<{ files: Files; offline: boolean; info: Status | null }> {
+  let cache: Cache | undefined
+  if (info)
+    try {
+      cache = await caches.open(cacheName)
+    } catch {}
+  const stored = await cache?.match(cacheKey).catch(() => undefined)
+  if (stored?.headers.get('X-Release') === info?.release && stored)
+    return { ...(await stored.json()), offline: false }
+  const files: Files = (await Promise.all(
+    ['index', 'index-ja', 'sealed', 'deals', 'board'].map((k) => json(url + k + '.json' + version)),
+  )) as Files
+  return { files, info, offline: false }
+}
 export async function load(live: boolean) {
   const online = live || location.hostname.endsWith('.chatgpt.site')
   const url = online ? remote : './feed/'
-  const info = online ? await json(url + 'status.json') : null
-  const version = info ? '?release=' + encodeURIComponent(info.release) : ''
-  const [en, ja, boxes, deals, board]: [IndexFile, IndexFile, BoxFile, { items: Deal[] }, Board] =
-    await Promise.all([
-      json(url + 'index.json' + version),
-      json(url + 'index-ja.json' + version),
-      json(url + 'sealed.json' + version),
-      json(url + 'deals.json' + version),
-      json(url + 'board.json' + version),
-    ])
+  let result: Awaited<ReturnType<typeof snapshot>>
+  try {
+    const current: Status | null = online ? await json(url + 'status.json') : null
+    result = await snapshot(current, url, current ? '?release=' + encodeURIComponent(current.release) : '')
+  } catch (err) {
+    if (!online || !('caches' in window)) throw err
+    const saved = await (await caches.open(cacheName)).match(cacheKey)
+    if (!saved) throw err
+    result = { ...(await saved.json()), offline: true }
+  }
+  const { files, info, offline } = result
+  const [en, ja, boxes, deals, board] = files
   if (!en.cards.length || !ja.cards.length || !boxes.items.length || !deals.items.length)
     throw Error('Incomplete catalog')
   const products = catalog(en, ja, boxes)
@@ -40,12 +72,25 @@ export async function load(live: boolean) {
   )
     throw Error('Missing featured product')
   const all = Array.from(products.values())
+  if (info && !offline && 'caches' in window) {
+    void caches
+      .open(cacheName)
+      .then(async (cache) => {
+        if ((await cache.match(cacheKey))?.headers.get('X-Release') !== info.release)
+          await cache.put(
+            cacheKey,
+            new Response(JSON.stringify({ files, info }), { headers: { 'X-Release': info.release } }),
+          )
+      })
+      .catch(() => {})
+  }
   const sets = new Map<string, Product[]>()
   all.forEach((p) => {
     if (!sets.has(p.setID)) sets.set(p.setID, [])
     sets.get(p.setID)!.push(p)
   })
   return {
+    offline,
     info,
     board,
     products,

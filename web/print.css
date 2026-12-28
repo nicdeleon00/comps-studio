@@ -1033,3 +1033,23 @@ label {
     width: 9px;
   }
 }
+.priceRange {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-block: 1px solid var(--line);
+  margin: 16px 0;
+  padding: 12px 0;
+}
+.priceRange small {
+  font: 12px var(--mono);
+  text-transform: uppercase;
+}
+.priceRange b {
+  display: block;
+  font-size: 15px;
+  margin-top: 4px;
+}
+.priceRange div + div {
+  border-left: 1px solid var(--line);
+  padding-left: 12px;
+}

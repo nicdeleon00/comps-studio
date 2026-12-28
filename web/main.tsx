@@ -202,7 +202,9 @@ function Preferences() {
         <p>
           Published {new Date(date).toLocaleString()} · Provider update{' '}
           {new Date(info.providerAt).toLocaleString()} · {info.successful} of {info.sets} sets checked.{' '}
-          {info.carriedSets.length > 0 ? 'Unreachable sets keep their previous prices.' : ''}
+          {info.carriedSets.length > 0
+            ? info.carriedSets.length + ' sets lack current quotes. Older prices are retained.'
+            : ''}
         </p>
       )}
       <p>
@@ -376,7 +378,7 @@ function App() {
     try {
       const live = await load(true)
       set(live)
-      report('Online')
+      report(live.offline ? 'Offline snapshot' : 'Online')
     } catch {
       report('Offline snapshot')
     }
@@ -385,7 +387,7 @@ function App() {
     load(false)
       .then((data) => {
         set(data)
-        report(data.info ? 'Online' : 'Bundled snapshot')
+        report(data.offline ? 'Offline snapshot' : data.info ? 'Online' : 'Bundled snapshot')
         if (!data.info && Date.now() - data.date > 86400000 && navigator.onLine) void refresh()
       })
       .catch(() => void refresh())
@@ -396,6 +398,10 @@ function App() {
       if (!readRoute().startsWith('product/')) window.scrollTo(0, 0)
     }
     window.addEventListener('hashchange', move)
+    const timer = window.setInterval(() => {
+      if (!document.hidden && navigator.onLine) void refresh()
+    }, 3600000)
+    window.addEventListener('online', refresh)
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key === 'k' && !document.querySelector('dialog[open]')) {
         e.preventDefault()
@@ -405,6 +411,8 @@ function App() {
     window.addEventListener('keydown', onKey)
     return () => {
       window.removeEventListener('hashchange', move)
+      window.clearInterval(timer)
+      window.removeEventListener('online', refresh)
       window.removeEventListener('keydown', onKey)
     }
   }, [])
@@ -472,7 +480,7 @@ function App() {
         <div className="shell nav">
           <a className="brand" href="#discover">
             <svg viewBox="0 0 46 40" width="44" height="40" aria-hidden="true">
-              <path fill="currentColor" d="M1 33 14 5h7L8 33zm10 0L24 5h7L18 33zm10 0L34 5h7L28 33z"/>
+              <path fill="currentColor" d="M1 33 14 5h7L8 33zm10 0L24 5h7L18 33zm10 0L34 5h7L28 33z" />
             </svg>
             <i>Comps</i>
           </a>
@@ -499,7 +507,7 @@ function App() {
         </div>
       </header>
       <main className="shell">
-        {Date.now() - market.date > 36 * 3600000 && (
+        {(market.offline || Date.now() - market.date > 36 * 3600000) && (
           <p role="status">
             Showing saved prices from {new Date(market.date).toLocaleDateString()}.{' '}
             <button className="link" onClick={refresh}>

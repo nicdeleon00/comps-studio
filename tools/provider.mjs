@@ -90,7 +90,8 @@ export async function update(state, board, release, now = Date.now()) {
   const queue = []
   const all = new Set([...en.cards, ...ja.cards, ...boxes.items].map((c) => c[0]))
   const status = { total: 0, passed: 0, en: 0, ja: 0, sealed: 0, previous: state.counts }
-  const misses = []
+  const misses = [],
+    noQuotes = []
   for (const [cat, index] of [
     [3, en],
     [85, ja],
@@ -144,7 +145,11 @@ export async function update(state, board, release, now = Date.now()) {
           group[variant(label)] = { market: q.market, low: q.low, name: label, listings: 0 }
         }
       }
-    if (!Object.keys(prices).length && (cards.length || sealed.length)) throw Error('No priced products')
+    if (!Object.keys(prices).length && (cards.length || sealed.length)) {
+      noQuotes.push(sid)
+      status.passed++
+      return
+    }
     const check = setsSeen[sid]
     const newProducts = Object.keys(prices).some((id) => !all.has(+id))
     if (
@@ -308,7 +313,8 @@ export async function update(state, board, release, now = Date.now()) {
     prices: state.counts,
     sets: status.total,
     successful: status.passed,
-    carriedSets: errors.map((e) => e[0]),
+    carriedSets: [...noQuotes, ...errors.map((e) => e[0])],
+    noQuotes: noQuotes.length,
     metadataPending: misses.length,
     source: 'Open TCG API',
   }
