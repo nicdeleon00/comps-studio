@@ -1,0 +1,29 @@
+name: Fort Worth inventory
+on:
+  schedule:
+    - cron: '41 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['tools/stock.mjs','.github/workflows/stock.yml']
+permissions:
+  contents: read
+concurrency:
+  group: fort-worth-stock
+  cancel-in-progress: false
+jobs:
+  observe:
+    if: github.ref == 'refs/heads/main' && github.repository == 'nicdeleon00/comps-studio'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: node --test tests/stock.test.mjs
+      - run: node tools/stock.mjs --publish
+        env:
+          STUDIO_PUBLISH_KEY: ${{ secrets.STUDIO_PUBLISH_KEY }}

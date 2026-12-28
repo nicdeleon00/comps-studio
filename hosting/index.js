@@ -29,6 +29,16 @@ async function authorized(req, env) {
 async function manage(req, env, url) {
   if (!(await authorized(req, env))) return error(403, 'Forbidden')
   const bucket = env.BUCKET
+  if (url.pathname === '/_studio/stock' && req.method === 'POST') {
+    const data = await req.json()
+    if (!Number.isSafeInteger(data?.at) || Math.abs(Date.now() - data.at) > 900000 ||
+        !Array.isArray(data.stores) || !data.stores.length || JSON.stringify(data).length > 1500000)
+      return error(422, 'Invalid observation')
+    const prior = await getJSON(bucket,'stock.json')
+    if ((prior?.at ?? 0) >= data.at) return error(409,'Older observation')
+    await bucket.put('stock.json', JSON.stringify(data))
+    return json({at:data.at})
+  }
   const current = await getJSON(bucket, 'active.json')
   const id = url.searchParams.get('release')
   const path = url.searchParams.get('file') || ''
@@ -105,6 +115,7 @@ export default {
     if (url.pathname.startsWith('/_studio/')) return manage(req, env, url)
     if (!['HEAD', 'GET'].includes(req.method)) return error(405, 'Read only')
     const path = url.pathname.slice(1) || 'index.html'
+    if (path === 'feed/stock.json') return json((await getJSON(env.BUCKET,path.slice(5))) ?? {at:0,stores:[]})
     if (!allowed.test(path)) return error(404, 'Not found')
     const current = await getJSON(env.BUCKET, 'active.json')
     if (!current) return error(503, 'Initial market publication pending')
@@ -124,7 +135,7 @@ export default {
       ETag: object.httpEtag,
       'X-Content-Type-Options': 'nosniff',
       'Referrer-Policy': 'no-referrer',
-      'Permissions-Policy': 'camera=(),microphone=(),geolocation=()',
+      'Permissions-Policy': 'camera=(),microphone=(),geolocation=(self)',
       'Content-Security-Policy':
         "default-src 'self'; img-src 'self' data: https://tcgplayer-cdn.tcgplayer.com; connect-src 'self' https://openapi.tcgtracking.com https://fnjndkycbkfbzosqqswa.supabase.co; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
     })
