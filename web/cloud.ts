@@ -24,10 +24,11 @@ type Swap = {
 }
 type Snapshot = { rev: number; code: string; book: Book; shared: string[]; friends: Friend[]; trades: Swap[] }
 type State = { session: Session; snap: Snapshot; pending?: string; conflict?: Snapshot }
-export const canRegister = false
-async function post(path: string, body: unknown, token?: string) {
+export const canRegister =
+  (import.meta as ImportMeta & { env: Record<string, string> }).env.VITE_STUDIO_EMAIL === 'verified'
+async function post(path: string, body: unknown, token?: string, method = 'POST') {
   const response = await fetch(base + path, {
-    method: 'POST',
+    method,
     credentials: 'omit',
     redirect: 'error',
     cache: 'no-store',
@@ -40,9 +41,22 @@ async function post(path: string, body: unknown, token?: string) {
     body: JSON.stringify(body),
   })
   if (response.status === 204) return
-  const data = await response.json()
+  const raw = await response.text()
+  const data = raw ? JSON.parse(raw) : {}
   if (!response.ok) throw Error(data.message || data.msg || data.error_description || 'Please sign in again.')
   return data
+}
+export async function recovery(email: string, code?: string, password?: string) {
+  if (!canRegister) throw Error('Email delivery is paused.')
+  if (!code) return post('/auth/v1/recover', { email })
+  const verified = await post('/auth/v1/verify', { email, token: code, type: 'recovery' })
+  if (!verified?.access_token || verified.user?.email?.toLowerCase() !== email.toLowerCase())
+    throw Error('Invalid code.')
+  try {
+    await post('/auth/v1/user', { password }, verified.access_token, 'PUT')
+  } finally {
+    await post('/auth/v1/logout?scope=local', {}, verified.access_token).catch(() => {})
+  }
 }
 async function rpc(session: Session, action: string, args: object = {}): Promise<Snapshot> {
   const data = await post('/rest/v1/rpc/studio_run', { action, args }, session.access_token)

@@ -29,15 +29,36 @@ try {
       const req = r.request(),
         url = new URL(req.url())
       if (url.hostname === 'localhost')
-        return r.fulfill({ path: 'dist' + (url.pathname === '/' ? '/index.html' : url.pathname) })
+        return r.fulfill({
+          path:
+            (process.env.STUDIO_EMAIL_TEST ? '.work/mail' : 'dist') +
+            (url.pathname === '/' ? '/index.html' : url.pathname),
+        })
       if (!url.hostname.endsWith('.supabase.co')) return r.abort()
       const reply = (json, status = 200) =>
         r.fulfill({
           json,
           status,
-          headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' },
+          headers: {
+            'access-control-allow-origin': '*',
+            'access-control-allow-headers': '*',
+            'access-control-allow-methods': 'GET,POST,PUT,OPTIONS',
+          },
         })
       if (req.method() === 'OPTIONS') return reply({})
+      if (url.pathname === '/auth/v1/recover') return reply({})
+      if (url.pathname === '/auth/v1/verify') {
+        const { email, token, type } = req.postDataJSON()
+        assert.equal(type, 'recovery')
+        return token === '987654'
+          ? reply({ user: { email }, access_token: 'test-only' })
+          : reply({ message: 'Expired code' }, 403)
+      }
+      if (url.pathname === '/auth/v1/user') {
+        assert.equal(req.method(), 'PUT')
+        assert.equal(req.headers().authorization, 'Bearer test-only')
+        return reply({})
+      }
       if (url.pathname === '/auth/v1/token')
         return reply({
           user: { id: users[n], email: 'demo' + n + '@example.invalid' },
@@ -57,6 +78,20 @@ try {
     await page.goto('http://localhost/')
     await page.getByTitle('Settings').click()
     await page.getByText('Collector sign-in').click()
+    if (process.env.STUDIO_EMAIL_TEST && n === 0) {
+      await page.getByText('Forgot password?').click()
+      await page.getByLabel('Email address').fill('demo0@example.invalid')
+      await page.getByText('Send code').click()
+      await page.getByLabel('One-time code').fill('111111')
+      await page.getByLabel('New password').fill('example-only-test')
+      await page.getByText('Change password').click()
+      await page.getByText(/Check the code/).waitFor()
+      await page.getByLabel('One-time code').fill('987654')
+      await page.getByText('Change password').click()
+      await page.getByText(/Password changed/).waitFor()
+      await page.getByText('Return to sign-in').click()
+      console.log('Simulated recovery, expired code and password update passed')
+    }
     await page.getByLabel('Email').fill('demo' + n + '@example.invalid')
     await page.getByLabel('Password').fill('not-a-credential')
     await page.getByRole('button', { name: 'Sign in', exact: true }).click()

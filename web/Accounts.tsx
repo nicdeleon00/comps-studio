@@ -1,10 +1,82 @@
 import { useState } from 'react'
 import { Users, RefreshCw, Copy, ArrowLeftRight } from 'lucide-react'
 import { useApp, Photo } from './ui.tsx'
-import { canRegister, type Cloud, type Card } from './cloud.ts'
+import { canRegister, recovery, type Cloud, type Card } from './cloud.ts'
 import { money, finish, quote, type Book } from './model.ts'
 import { download } from './Collection.tsx'
 import './accounts.css'
+
+function Recover({ back }: { back: () => void }) {
+  const [email, setEmail] = useState(''),
+    [busy, setBusy] = useState(false),
+    [message, setMessage] = useState(''),
+    [done, setDone] = useState(false)
+  return (
+    <section className="members">
+      <h2>Reset password</h2>
+      {!done && (
+        <form
+          key={email}
+          onSubmit={async (e) => {
+            e.preventDefault()
+            const form = new FormData(e.currentTarget)
+            setBusy(true)
+            try {
+              if (!email) {
+                const address = String(form.get('address')).trim()
+                await recovery(address)
+                setEmail(address)
+                setMessage('If this address is registered, check your inbox for a one-time code.')
+              } else {
+                await recovery(email, String(form.get('code')).trim(), String(form.get('password')))
+                setMessage('Password changed. Sign in with your new password.')
+                setDone(true)
+              }
+            } catch {
+              setMessage(
+                email ? 'Check the code or request a fresh one.' : 'Could not send a code. Try again later.',
+              )
+            } finally {
+              setBusy(false)
+            }
+          }}
+        >
+          {email ? (
+            <>
+              <p>{email}</p>
+              <label>
+                One-time code
+                <input
+                  name="code"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  pattern="[0-9]{6,10}"
+                  required
+                />
+              </label>
+              <label>
+                New password
+                <input name="password" autoComplete="new-password" type="password" minLength={12} required />
+              </label>
+            </>
+          ) : (
+            <label>
+              Email address
+              <input name="address" type="email" autoComplete="email" required />
+            </label>
+          )}
+          <button className="primary" disabled={busy}>
+            {email ? 'Change password' : 'Send code'}
+          </button>
+        </form>
+      )}
+      <p role="status">{message}</p>
+      <button className="link" disabled={busy} onClick={back}>
+        Return to sign-in
+      </button>
+    </section>
+  )
+}
 
 export function Accounts({ cloud, local }: { cloud: Cloud; local: Book }) {
   const { products, notice } = useApp()
@@ -14,6 +86,8 @@ export function Accounts({ cloud, local }: { cloud: Cloud; local: Book }) {
     [give, pick] = useState(''),
     [take, want] = useState('')
   const [peer, select] = useState('')
+  const [forgot, setForgot] = useState(false)
+  if (!value && forgot && canRegister) return <Recover back={() => setForgot(false)} />
   if (!value)
     return (
       <section className="members">
@@ -50,6 +124,13 @@ export function Accounts({ cloud, local }: { cloud: Cloud; local: Book }) {
             {busy ? 'Connecting…' : register ? 'Create account' : 'Sign in'}
           </button>
         </form>
+        {canRegister && !register && (
+          <p>
+            <button className="link" onClick={() => setForgot(true)}>
+              Forgot password?
+            </button>
+          </p>
+        )}
         {canRegister ? (
           <button className="link" onClick={() => toggle(!register)}>
             {register ? 'Already a member?' : 'Create an account'}
