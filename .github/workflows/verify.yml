@@ -1,6 +1,12 @@
 name: Build Comps
 on:
   workflow_dispatch:
+    inputs:
+      mac:
+        description: Mac image for Xcode verification
+        type: choice
+        options: [macos-15, macos-latest]
+        default: macos-15
   push:
     branches: [main]
     paths: ['ios/**', '.github/workflows/verify.yml']
@@ -12,8 +18,8 @@ jobs:
   web:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
           cache: npm
@@ -23,7 +29,7 @@ jobs:
       - run: node node_modules/playwright-core/cli.js install --with-deps chromium
       - run: node tests/browser.mjs
       - run: node tests/browser.mjs --portable
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           retention-days: 5
           name: Comps-web
@@ -33,10 +39,10 @@ jobs:
             docs/previews/
 
   iphone:
-    runs-on: macos-latest
+    runs-on: ${{ inputs.mac || 'macos-15' }}
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Build for iPhone Simulator
         run: |
           xcodebuild -project ios/Comps.xcodeproj -scheme Comps -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath Build CODE_SIGNING_ALLOWED=NO build
@@ -70,7 +76,7 @@ jobs:
           mkdir Payload
           ditto Build/Build/Products/Release-iphoneos/Comps.app Payload/Comps.app
           ditto -c -k --keepParent Payload Comps-unsigned.ipa
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           retention-days: 14
