@@ -31,5 +31,15 @@ jobs:
             count+=(data.items||data.cards).length
           }
           assert.equal(count,status.products)
-          console.log('Verified',status.release,count)
+          const read=async name=>(await get('feed/'+name+'.json?release='+status.release)).json()
+          const board=await read('board')
+          assert.equal(new Set(board.movers).size,12,'Incomplete movers')
+          assert((await read('deals')).items.length>0,'Empty deals')
+          const ids=[board.en[0],board.ja[0],board.sealed[0],...board.movers]
+          for(const id of new Set(ids)){
+            const history=(await read('history/'+(id%256)))[id]
+            assert(history && Object.values(history).some(line=>line.at(-1)?.[1]>0),'Missing history for '+id)
+            if(board.movers.includes(id)) assert.deepEqual(history,board.history[id])
+          }
+          console.log('Verified',status.release,count,'products, deals, price history and movers')
           JS
