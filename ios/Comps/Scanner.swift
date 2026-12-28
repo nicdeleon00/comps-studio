@@ -214,13 +214,14 @@ enum Recognizer {
             let rect = CGRect(x:CGFloat(pocket % columns)*width,y:CGFloat(pocket / columns)*height,width:width,height:height)
             let match: Int? = try autoreleasepool {
                 guard let image = full.cropping(to:rect) else { return nil }
+                if let match = artwork(image,catalog:catalog) { return match }
                 let request = VNRecognizeTextRequest()
                 request.recognitionLevel = .accurate
                 request.recognitionLanguages = ["en-US"]
                 request.usesLanguageCorrection = false
                 request.minimumTextHeight = 0.007
                 let flat = straighten(image)
-                if let match = artwork(flat,catalog:catalog) ?? artwork(image,catalog:catalog) { return match }
+                if let match = artwork(flat,catalog:catalog) { return match }
                 try VNImageRequestHandler(cgImage:flat,options:[:]).perform([request])
                 let rows = request.results?.compactMap { $0.topCandidates(1).first?.string } ?? []
                 if let match = identify(rows.joined(separator:" "),in:catalog) { return match }

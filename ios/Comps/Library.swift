@@ -126,6 +126,7 @@ struct Backup: FileDocument {
                     var matches = 0
                     let ids = sample.picks[.en,default:[]] + sample.picks[.ja,default:[]]
                     for id in ids {
+                          try? Data("Scanning \(id), \(matches) matched so far\n".utf8).write(to:URL.documentsDirectory.appending(path:"scan-progress"))
                         guard let url = Bundle.main.url(forResource:String(id),withExtension:"jpg",subdirectory:"art"),
                               let bytes = try? Data(contentsOf:url),
                               let scan = try? Recognizer.read(bytes,pockets:1,catalog:sample) else { continue }

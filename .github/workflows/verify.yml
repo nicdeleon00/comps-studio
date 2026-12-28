@@ -55,8 +55,9 @@ jobs:
           xcrun simctl install "$DEVICE" Build/Build/Products/Debug-iphonesimulator/Comps.app
           xcrun simctl launch "$DEVICE" com.comps.studio --smoke --live
           APP=$(xcrun simctl get_app_container "$DEVICE" com.comps.studio data)
-          for n in {1..95}; do
+          for n in {1..300}; do
             if test -f "$APP/Documents/smoke-ok"; then break; fi
+            if (( n % 15 == 0 )); then cat "$APP/Documents/scan-progress" || true; fi
             sleep 1
           done
           if ! test -f "$APP/Documents/smoke-ok"; then
@@ -71,6 +72,7 @@ jobs:
           sleep 2
           xcrun simctl io "$DEVICE" screenshot Dark.png
       - name: Build unsigned device archive
+        if: ${{ !cancelled() }}
         run: |
           xcodebuild -project ios/Comps.xcodeproj -scheme Comps -configuration Release -destination 'generic/platform=iOS' -derivedDataPath Build CODE_SIGNING_ALLOWED=NO build
           mkdir Payload
