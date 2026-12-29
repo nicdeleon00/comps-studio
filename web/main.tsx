@@ -644,7 +644,12 @@ function App() {
           </p>
         )}
         {page === 'stock' ? (
-          <Stock />
+          <Stock
+            key={cloud.value?.session.user.id || 'guest'}
+            token={cloud.value?.session.access_token}
+            storeId={sub}
+            product={route.split('/')[2]}
+          />
         ) : page === 'collection' ? (
           <Collection />
         ) : page === 'sets' ? (

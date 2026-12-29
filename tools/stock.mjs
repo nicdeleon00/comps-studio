@@ -99,4 +99,23 @@ async function poll() {
     await writeFile('.work/stock.json', JSON.stringify(data))
   }
 }
-if (import.meta.main) await poll()
+if (import.meta.main) {
+  if (process.argv.includes('--alerts')) {
+    const jwt = credentials()
+    if (jwt) {
+      const call = async (path, body) => {
+        const res = await fetch(origin + '/_studio/' + path, {
+          method: body ? 'POST' : 'GET',
+          redirect: 'error',
+          signal: AbortSignal.timeout(20000),
+          headers: { 'X-Studio-Key': process.env.STUDIO_PUBLISH_KEY, 'Content-Type': 'application/json' },
+          body: body ? JSON.stringify(body) : undefined,
+        })
+        if (!res.ok) throw Error('Delivery service unavailable')
+        return res.json()
+      }
+      const response = await call('devices')
+      await deliver(response.feed, jwt, (path, body) => (path === 'devices' ? response : call(path, body)))
+    }
+  } else await poll()
+}

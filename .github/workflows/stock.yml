@@ -21,6 +21,7 @@ jobs:
       - name: Check whether an hourly sample is due
         id: due
         env:
+          APPLE_READY: ${{ secrets.APNS_KEY_ID != '' }}
           TRIGGER: ${{ github.event_name }}
         run: |
           node --input-type=module <<'JS'
@@ -33,20 +34,27 @@ jobs:
               due=!at||Date.now()-at>=90*60000
             }
           }
-          appendFileSync(process.env.GITHUB_OUTPUT,'poll='+due+'\n')
+          appendFileSync(process.env.GITHUB_OUTPUT,'poll='+due+'\nalerts='+process.env.APPLE_READY+'\n')
           JS
       - uses: actions/checkout@v6
-        if: steps.due.outputs.poll == 'true'
+        if: steps.due.outputs.poll == 'true' || steps.due.outputs.alerts == 'true'
         with:
           persist-credentials: false
       - uses: actions/setup-node@v6
-        if: steps.due.outputs.poll == 'true'
+        if: steps.due.outputs.poll == 'true' || steps.due.outputs.alerts == 'true'
         with:
           node-version: 24
       - run: node --test tests/stock.test.mjs
-        if: steps.due.outputs.poll == 'true'
+        if: steps.due.outputs.poll == 'true' || steps.due.outputs.alerts == 'true'
       - run: node tools/stock.mjs --publish
         if: steps.due.outputs.poll == 'true'
+        env:
+          STUDIO_PUBLISH_KEY: ${{ secrets.STUDIO_PUBLISH_KEY }}
+          APNS_KEY_ID: ${{ secrets.APNS_KEY_ID }}
+          APNS_TEAM_ID: ${{ secrets.APNS_TEAM_ID }}
+          APNS_KEY: ${{ secrets.APNS_KEY }}
+      - run: node tools/stock.mjs --alerts
+        if: steps.due.outputs.poll != 'true' && steps.due.outputs.alerts == 'true'
         env:
           STUDIO_PUBLISH_KEY: ${{ secrets.STUDIO_PUBLISH_KEY }}
           APNS_KEY_ID: ${{ secrets.APNS_KEY_ID }}

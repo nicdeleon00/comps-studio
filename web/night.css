@@ -520,3 +520,117 @@
     display: flex;
   }
 }
+
+.favLine,
+.favoriteList > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+}
+.favLine h3 {
+  flex: 1;
+}
+.favLine h1 {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.favLine small svg,
+.favLine strong svg {
+  vertical-align: middle;
+  margin-right: 4px;
+}
+.favControls {
+  border-block: 1px solid var(--line);
+  padding: 15px 0;
+  margin: 18px 0;
+}
+.favControls small {
+  display: block;
+  color: var(--sub);
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.favControls .secondary {
+  font-size: 13px;
+  padding: 8px;
+  white-space: nowrap;
+}
+.favControls p {
+  font-size: 14px;
+}
+.storeStar {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  color: var(--sub);
+  border-radius: 50%;
+  border: 1px solid var(--line);
+}
+.storeStar[aria-pressed='true'],
+.storeStar:hover {
+  color: var(--orange);
+  background: color-mix(in srgb, var(--orange) 9%, transparent);
+}
+.favoriteList {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 275px), 1fr));
+  gap: 8px 24px;
+  margin-top: 12px;
+}
+.favoriteList > div {
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+.favoriteList a {
+  flex: 1;
+  font-weight: 600;
+}
+.favoriteList small {
+  display: inline;
+  font-weight: 400;
+}
+.stock .reading:hover,
+.favoriteList a:hover {
+  color: var(--orange);
+}
+.stock .reading:focus-visible {
+  outline: 2px solid var(--orange);
+}
+
+.productTrends {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  column-gap: 32px;
+}
+.productTrends button {
+  display: grid;
+  grid-template-columns: 1fr 32% 30px;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 5px;
+  text-align: left;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.productTrends button[aria-pressed='true'],
+.productTrends button:hover {
+  color: var(--orange);
+}
+.productTrends small {
+  display: block;
+  font: 11px var(--mono);
+  color: var(--sub);
+  margin-top: 3px;
+}
+.productTrends b {
+  text-align: right;
+  font: 16px var(--mono);
+}
+.productTrends svg {
+  width: 100%;
+  color: var(--orange);
+}

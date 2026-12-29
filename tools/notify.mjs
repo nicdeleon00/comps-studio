@@ -4,10 +4,15 @@ const hour = 3600000
 export { restocks } from '../hosting/index.js'
 export function matches(device, data) {
   return data.events.flatMap((e) => {
-    if (e.at <= device.since || data.at - e.at > 3 * hour || !device.stores.includes(e.store)) return []
+    if (
+      e.at <= Math.max(device.since, device.saved?.[e.store] || 0) ||
+      data.at - e.at > 3 * hour ||
+      !device.stores.includes(e.store)
+    )
+      return []
     const shop = data.stores.find((s) => s.id === e.store)
     const items = shop?.items.filter(
-      (i) => e.items.includes(i.upc) && i.state?.rise?.at === e.at && data.at - i.state.at < hour,
+      (i) => e.items.includes(i.upc) && i.state?.rise?.at === e.at && data.at - i.state.at < 3 * hour,
     )
     return items?.length ? [{ address: shop.address, names: items.map((i) => i.name), at: e.at }] : []
   })
@@ -71,7 +76,9 @@ function send(device, events, jwt) {
 }
 export async function deliver(data, jwt, call, transport = send) {
   if (!jwt || !data.events.some((e) => data.at - e.at <= 3 * hour)) return
-  const devices = await call('devices')
+  const response = await call('devices')
+  const devices = response.devices ?? response
+  data = response.feed ?? data
   const seen = new Set()
   let failures = 0
   for (const device of devices) {

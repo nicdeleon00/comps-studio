@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { LocateFixed, ArrowUpRight } from 'lucide-react'
-import { Segments } from './ui.tsx'
+import { LocateFixed, ChartNoAxesCombined, Star, Bell } from 'lucide-react'
+import { Segments, useApp } from './ui.tsx'
 type Item = {
   history?: [number, number][]
   upc: string
@@ -155,10 +155,29 @@ async function request<T>(path: string, signal: AbortSignal): Promise<T> {
     )
   return await r.json()
 }
-function ShopDetail({ result, back }: { result: ShopResult; back: () => void }) {
+function ShopDetail({
+  result,
+  back,
+  initial,
+  favorites,
+}: {
+  result: ShopResult
+  back: () => void
+  initial?: string
+  favorites: ReturnType<typeof useFavorites>
+}) {
   const { shop, events } = result
-  const [upc, pick] = useState(shop.items[0].upc)
-  const [days, range] = useState('7')
+  const [upc, pick] = useState(
+    shop.items.find((i) => i.upc === initial)?.upc ??
+      shop.items.find((i) => i.history?.length)?.upc ??
+      shop.items[0].upc,
+  )
+  function chooseProduct(id: string) {
+    pick(id)
+    select(undefined)
+    history.replaceState(null, '', '#stock/' + shop.id + '/' + id)
+  }
+  const [days, range] = useState('1')
   const active = shop.items.find((i) => i.upc === upc)!
   const samples = active.history || []
   const last = samples.at(-1)
@@ -185,7 +204,11 @@ function ShopDetail({ result, back }: { result: ShopResult; back: () => void }) 
       <p className="eyebrow">
         Dollar General · #{shop.id} · {shop.zip}
       </p>
-      <h1>{shop.address}</h1>
+      <div className="favLine">
+        <h1>{shop.address}</h1>
+        {favorites.star(shop)}
+      </div>
+      {favorites.message && <p role="status">{favorites.message}</p>}
       <article className="restockGraph">
         <div className="graphHead">
           <h2>Inventory history</h2>
@@ -205,8 +228,7 @@ function ShopDetail({ result, back }: { result: ShopResult; back: () => void }) 
             aria-label="Product"
             value={upc}
             onChange={(e) => {
-              pick(e.target.value)
-              select(undefined)
+              chooseProduct(e.target.value)
             }}
           >
             {shop.items.map((i) => (
@@ -274,6 +296,49 @@ function ShopDetail({ result, back }: { result: ShopResult; back: () => void }) 
           ))}
         </details>
       </article>
+      <h2>Products at this store</h2>
+      <p>Choose a product to see its readings above.</p>
+      <div className="productTrends">
+        {shop.items.map((item) => {
+          const readings = (item.history || []).filter(([at]) => at >= start)
+          const peak = Math.max(1, ...readings.map((r) => r[1]))
+          const px = (t: number) => 4 + ((t - start) / (now - start)) * 124
+          const py = (q: number) => 31 - (q / peak) * 26
+          return (
+            <button
+              key={item.upc}
+              aria-pressed={item.upc === upc}
+              onClick={() => {
+                chooseProduct(item.upc)
+                document.querySelector('.stock .restockGraph')?.scrollIntoView({ block: 'start' })
+              }}
+            >
+              <span>
+                {item.name}
+                <small>{readings.length} checks</small>
+              </span>
+              <svg viewBox="0 0 132 36" aria-hidden="true">
+                <path
+                  d={readings
+                    .map(
+                      ([t, q], i) =>
+                        (!i || t - readings[i - 1][0] > 4 * hour ? 'M' + px(t) + ' ' : 'H' + px(t) + ' V') +
+                        py(q),
+                    )
+                    .join(' ')}
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                />
+                {readings.map(([t, q]) => (
+                  <circle key={t} cx={px(t)} cy={py(q)} r={1.8} fill="currentColor" />
+                ))}
+              </svg>
+              <b>{readings.at(-1)?.[1] ?? '—'}</b>
+            </button>
+          )
+        })}
+      </div>
       <History
         data={{
           at: now,
@@ -286,7 +351,163 @@ function ShopDetail({ result, back }: { result: ShopResult; back: () => void }) 
   )
 }
 
-export function Stock() {
+type Saved = { stores: Store[]; enabled: boolean }
+type FavoriteProps = { token?: string; owner?: string; storeId?: string; product?: string }
+function useFavorites(token?: string) {
+  const { panel } = useApp()
+  const [saved, update] = useState<Saved>({ stores: [], enabled: false })
+  const [working, setWorking] = useState(false)
+  const [message, say] = useState('')
+  const [key, setKey] = useState('')
+  const [device] = useState(() => {
+    let id = localStorage.getItem('studio.dgDevice')
+    if (!id) {
+      id = crypto.randomUUID()
+      localStorage.setItem('studio.dgDevice', id)
+    }
+    return id
+  })
+  const supported =
+    location.protocol === 'https:' &&
+    'serviceWorker' in navigator &&
+    'PushManager' in window &&
+    'Notification' in window
+  async function change(args: Record<string, unknown> = {}, notice = '') {
+    if (!token) {
+      panel('account')
+      return
+    }
+    setWorking(true)
+    say('')
+    try {
+      const response = await fetch('/stock/favorites', {
+        method: 'POST',
+        redirect: 'error',
+        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(20000),
+        body: JSON.stringify({ ...args, device }),
+      })
+      if (!response.ok)
+        throw Error(
+          response.status === 401
+            ? 'Sign in again to sync favorites.'
+            : 'Couldn’t sync favorites. Try again.',
+        )
+      const next: Saved = await response.json()
+      update(next)
+      say(notice)
+    } catch (e) {
+      say(e instanceof Error ? e.message : 'Couldn’t sync favorites.')
+    } finally {
+      setWorking(false)
+    }
+  }
+  useEffect(() => {
+    if (!token || location.protocol === 'file:') return
+    void change()
+    if (supported) {
+      void Promise.all([
+        navigator.serviceWorker.register('/stock-worker.js'),
+        fetch('/stock/key').then((r) => r.json()),
+      ])
+        .then(([, v]) => setKey(v.key))
+        .catch(() => say('Alerts unavailable on this browser.'))
+    }
+  }, [token])
+  async function alerts() {
+    if (!token) return panel('account')
+    setWorking(true)
+    say('')
+    try {
+      if (!saved.enabled && (await Notification.requestPermission()) !== 'granted') {
+        say('Allow notifications for Comps in your device settings.')
+        return
+      }
+      const registration = await navigator.serviceWorker.ready
+      let sub = await registration.pushManager.getSubscription()
+      if (saved.enabled) {
+        await sub?.unsubscribe()
+        await change({ subscription: null }, 'Alerts off on this device.')
+      } else {
+        sub ??= await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key })
+        await change({ subscription: sub.toJSON() }, 'Alerts on for your favorites.')
+      }
+    } catch {
+      say('Couldn’t change notifications. Check permissions and try again.')
+    } finally {
+      setWorking(false)
+    }
+  }
+  function star(s: Store) {
+    const on = saved.stores.some((t) => t.id === s.id)
+    const label = (on ? 'Remove favorite ' : 'Favorite ') + s.address
+    return (
+      <button
+        className="storeStar"
+        title={label}
+        aria-label={label}
+        aria-pressed={on}
+        disabled={working}
+        onClick={() =>
+          change(
+            { store: s.id, favorite: !on },
+            on ? 'Removed from favorites.' : 'Saved. Tracking continues until you remove this store.',
+          )
+        }
+      >
+        <Star size={20} fill={on ? 'currentColor' : 'none'} />
+      </button>
+    )
+  }
+  const controls = (
+    <section className="favControls">
+      <div className="favLine">
+        <strong>
+          <Star size={16} /> Favorite stores{token ? ' · ' + saved.stores.length : ''}
+        </strong>
+        {!token ? (
+          <button className="link" onClick={() => panel('account')}>
+            Sign in to save
+          </button>
+        ) : supported && (saved.stores.length > 0 || saved.enabled) ? (
+          <button className="secondary" disabled={working || !key} onClick={alerts}>
+            <Bell size={15} />
+            {saved.enabled ? 'Turn off alerts' : 'Enable alerts'}
+          </button>
+        ) : null}
+      </div>
+      <small>
+        {!saved.stores.length
+          ? 'Star a store to track it across ZIP searches without an expiration date.'
+          : 'A likely restock needs two readings above the usual count. Shelf stock can differ.'}
+      </small>
+      {token && !supported && (
+        <small>
+          On iPhone, open Comps in Safari, choose Share → Add to Home Screen, then open the saved app and sign
+          in for alerts.
+        </small>
+      )}
+      {message && <p role="status">{message}</p>}
+      {saved.stores.length > 0 && (
+        <div className="favoriteList">
+          {saved.stores.map((s) => (
+            <div key={s.id}>
+              <a href={'#stock/' + s.id}>
+                {s.address} <small>#{s.id}</small>
+              </a>
+              {star(s)}
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  )
+  return { controls, star, message }
+}
+
+export function Stock({ token, storeId, product }: FavoriteProps) {
+  const favorites = useFavorites(token)
+  const { go } = useApp()
   const [search, edit] = useState(() => localStorage.getItem('stock.zip') || '76134')
   const [zip, setZip] = useState(search)
   const [radius, change] = useState(localStorage.getItem('stock.radius') === '25' ? '25' : '10')
@@ -302,8 +523,33 @@ export function Stock() {
   const [progress, report] = useState('')
   const [reload, bump] = useState(0)
   const [detail, open] = useState<ShopResult>()
-  const [scroll, remember] = useState(0)
-  const [checking, check] = useState(0)
+  const [detailError, detailIssue] = useState('')
+  useEffect(() => {
+    if (!storeId) {
+      open(undefined)
+      detailIssue('')
+      return
+    }
+    const ctl = new AbortController()
+    detailIssue('')
+    const load = () =>
+      request<ShopResult>('/stock/store?id=' + encodeURIComponent(storeId) + '&zip=' + zip, ctl.signal)
+        .then((result) => {
+          if (!ctl.signal.aborted) {
+            open(result)
+            detailIssue('')
+          }
+        })
+        .catch(() => {
+          if (!ctl.signal.aborted) detailIssue('Couldn’t load this store. Try searching its ZIP again.')
+        })
+    void load()
+    const timer = setInterval(load, 300000)
+    return () => {
+      ctl.abort()
+      clearInterval(timer)
+    }
+  }, [storeId, zip])
   useEffect(() => {
     const ctl = new AbortController()
     let first = true
@@ -394,32 +640,27 @@ export function Stock() {
     error('')
     bump((v) => v + 1)
   }
-  async function show(s: Store) {
-    check(s.id)
-    try {
-      const result = await request<ShopResult>(
-        '/stock/store?id=' + s.id + '&zip=' + zip,
-        AbortSignal.timeout(25000),
+  if (storeId) {
+    const back = () => go('stock')
+    if (detail?.shop.id !== Number(storeId))
+      return (
+        <section className="stock">
+          <button className="link" onClick={back}>
+            ← Local stock
+          </button>
+          <p role="status">{detailError || 'Loading store history…'}</p>
+        </section>
       )
-      remember(window.scrollY)
-      open(result)
-      window.scrollTo(0, 0)
-    } catch {
-      error('Couldn’t load that store’s history. Try again.')
-    } finally {
-      check(0)
-    }
-  }
-  if (detail)
     return (
       <ShopDetail
+        key={storeId + '-' + product}
         result={detail}
-        back={() => {
-          open(undefined)
-          requestAnimationFrame(() => window.scrollTo(0, scroll))
-        }}
+        back={back}
+        initial={product}
+        favorites={favorites}
       />
     )
+  }
   function near() {
     if (pos) {
       locate(undefined)
@@ -530,6 +771,7 @@ export function Stock() {
             )}
       </p>
       {area?.partial && <small>Showing available locations. The directory may be incomplete.</small>}
+      {favorites.controls}
       {data && stores.length > 0 && (
         <History
           key={zip + radius}
@@ -581,14 +823,24 @@ export function Stock() {
             <p className="meta">
               #{s.id} · {s.zip} · {dist(s).toFixed(1)} mi {pos ? 'away' : 'from ' + zip}
             </p>
-            <h3>
-              <button className="storeLink" disabled={!!checking} onClick={() => show(s)}>
-                {s.address} <ArrowUpRight size={17} />
-                <small>{checking === s.id ? 'Loading…' : 'Inventory history'}</small>
-              </button>
-            </h3>
+            <div className="favLine">
+              <h3>
+                <a className="storeLink" href={'#stock/' + s.id}>
+                  {s.address}
+                  <small>
+                    <ChartNoAxesCombined size={15} /> View inventory history →
+                  </small>
+                </a>
+              </h3>
+              {favorites.star(s)}
+            </div>
             {s.items.map((i) => (
-              <div key={i.upc} className="reading" data-status={status(i, now)}>
+              <a
+                href={'#stock/' + s.id + '/' + i.upc}
+                key={i.upc}
+                className="reading"
+                data-status={status(i, now)}
+              >
                 <span>
                   {i.name}
                   <small>{i.upc}</small>
@@ -609,15 +861,15 @@ export function Stock() {
                   {i.state?.floor ? <small>Usual {i.state.floor}</small> : null}
                 </span>
                 <strong>{i.state?.count ?? '—'}</strong>
-              </div>
+              </a>
             ))}
           </article>
         ))}
       </div>
       <p className="meta">
         Locations from the <a href="https://www.fna.usda.gov/snap/retailer-locator">USDA retailer locator</a>.
-        Availability comes from DG. Some locations may be missing. New stores are checked for seven days after
-        viewing.
+        Availability comes from DG. Some locations may be missing. Favorites are tracked until removed. Other
+        new stores are checked for seven days after viewing.
       </p>
       <p className="meta">
         ZIP coordinates from{' '}

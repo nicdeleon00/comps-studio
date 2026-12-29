@@ -163,7 +163,27 @@ export function useCloud() {
     set(undefined)
     issue('')
     sessionStorage.removeItem(cacheKey)
-    void post('/auth/v1/logout?scope=local', {}, state.session.access_token).catch(() => {})
+    void (async () => {
+      const device = localStorage.getItem('studio.dgDevice')
+      if (device && location.protocol === 'https:') {
+        try {
+          const registration = await navigator.serviceWorker?.getRegistration()
+          const sub = await registration?.pushManager.getSubscription()
+          await sub?.unsubscribe()
+          await fetch('/stock/favorites', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: 'Bearer ' + state.session.access_token,
+            },
+            body: JSON.stringify({ device, subscription: null }),
+            keepalive: true,
+            signal: AbortSignal.timeout(5000),
+          })
+        } catch {}
+      }
+      await post('/auth/v1/logout?scope=local', {}, state.session.access_token)
+    })().catch(() => {})
   }
   function resolve(keepLocal: boolean) {
     const s = current.current

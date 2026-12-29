@@ -43,6 +43,7 @@ async function subscription(req, bucket) {
   if (!/^[a-f0-9-]{36}$/.test(id)) return error(401, 'Invalid member')
   const path = 'subscriptions/' + id
   const body = await req.json().catch(() => null)
+  if (new URL(req.url).pathname === '/stock/favorites') return favoriteData(bucket, id, body || {})
   if (!Array.isArray(body?.stores)) return error(400, 'Invalid stores')
   if (!body.stores.length) {
     await bucket.delete(path)
@@ -55,10 +56,11 @@ async function subscription(req, bucket) {
     typeof token !== 'string' ||
     !/^[a-f0-9]{64,256}$/.test(token) ||
     typeof sandbox !== 'boolean' ||
-    stores.length > snapshot.stores.length ||
-    !stores.every((n) => snapshot.stores.some((s) => s.id === n))
+    !stores.every((n) => Number.isSafeInteger(n))
   )
     return error(400, 'Invalid subscription')
+  const saved = (await getJSON(bucket, 'favorites/' + id))?.saved || {}
+  if (!stores.every((n) => saved[n])) return error(400, 'Select favorite stores first')
   const old = await getJSON(bucket, path)
   if (
     old?.token === token &&
@@ -81,7 +83,25 @@ async function manage(req, env, url) {
     const devices = await Promise.all(
       list.objects.map(async ({ key }) => ({ key, ...(await getJSON(bucket, key)) })),
     )
-    return json(devices.filter((d) => d.token))
+    const feed = await getJSON(bucket, 'stock.json')
+    const fresh = { at: Date.now(), events: [...feed.events], stores: [...feed.stores] }
+    const ids = new Set()
+    for (const d of devices) {
+      const p = await getJSON(bucket, 'favorites/' + d.key.slice('subscriptions/'.length))
+      d.saved = p?.saved || {}
+      d.stores = Object.keys(d.saved).map(Number)
+      for (const id of d.stores) ids.add(id)
+    }
+    for (const id of ids) {
+      if (feed.stores.some((s) => s.id === id)) continue
+      const extra = await getJSON(bucket, 'shops/' + id)
+      if (extra) {
+        fresh.events.push(...extra.events)
+        fresh.stores.push(extra.shop)
+      }
+    }
+    for (const shop of fresh.stores) for (const i of shop.items) if (i.state) delete i.state.samples
+    return json({ devices: devices.filter((d) => d.token), feed: fresh })
   }
   if (url.pathname === '/_studio/receipt' && req.method === 'POST') {
     const { key, revision, at, expired } = await req.json()
@@ -294,7 +314,34 @@ export default {
 
     if (req.method === 'POST' && url.pathname === '/stock/tick') return tickShops(env.BUCKET)
     if (url.pathname === '/stock/sync' && req.method === 'POST') return syncStock(env.BUCKET)
-    if (url.pathname === '/stock/subscription' && req.method === 'POST') return subscription(req, env.BUCKET)
+    if (['/stock/subscription', '/stock/favorites'].includes(url.pathname) && req.method === 'POST')
+      return subscription(req, env.BUCKET)
+    if (url.pathname === '/stock/key' && req.method === 'GET')
+      return json({ key: (await vapidKeys(env.BUCKET)).publicKey })
+    if (url.pathname === '/stock-worker.js')
+      return new Response(stockWorker, {
+        headers: { 'Content-Type': 'text/javascript', 'Cache-Control': 'no-cache' },
+      })
+    if (url.pathname === '/comps-icon.png')
+      return new Response(
+        Uint8Array.from(atob(iconData), (c) => c.charCodeAt(0)),
+        { headers: { 'Content-Type': 'image/png' } },
+      )
+    if (url.pathname === '/app.webmanifest')
+      return new Response(
+        JSON.stringify({
+          id: '/',
+          name: 'Comps Studio',
+          short_name: 'Comps',
+          start_url: '/#stock',
+          scope: '/',
+          display: 'standalone',
+          background_color: '#101113',
+          theme_color: '#101113',
+          icons: [{ src: '/comps-icon.png', sizes: '1024x1024', type: 'image/png' }],
+        }),
+        { headers: { 'Content-Type': 'application/manifest+json' } },
+      )
     if (url.pathname.startsWith('/_studio/')) return manage(req, env, url)
     if (!['HEAD', 'GET'].includes(req.method)) return error(405, 'Read only')
     const path = url.pathname.slice(1) || 'index.html'
@@ -453,9 +500,10 @@ async function shopHistory(bucket, url) {
   const home = base.stores.find((s) => s.id === id)
   if (home) return json(publicShop(home, base.events || []))
   const zip = url.searchParams.get('zip') || ''
-  const match = nearbyStores(zip, 25, zipPlaces, storeGrid)?.stores.find((s) => s.id === id)
-  if (!match) return error(404, 'Search this ZIP again.')
+  if (!Number.isSafeInteger(id) || id <= 0) return error(400, 'Invalid store')
   let latest = await getJSON(bucket, 'shops/' + id)
+  const match = latest?.shop || nearbyStores(zip, 25, zipPlaces, storeGrid)?.stores.find((s) => s.id === id)
+  if (!match) return error(404, 'Search this ZIP again.')
   if (!latest || Date.now() - latest.at > hour) latest = await readShop(bucket, match, base, latest)
   if (!latest) return error(503, 'Inventory not available yet. Try again shortly.')
   const active = await bucket.head('tracked/' + id)
@@ -472,23 +520,225 @@ async function tickShops(bucket) {
     }))
   )
     return json({ busy: true })
-  const list = await bucket.list({ prefix: 'tracked/', limit: 500 })
-  const keys = list.objects
-    .filter((s) => now - s.uploaded.getTime() < 7 * 24 * hour)
-    .map((o) => 'shops/' + o.key.slice(8))
-    .sort()
-  if (!keys.length) return json({ tracked: 0 })
-  const cursor = (await getJSON(bucket, 'track-position')) || 0
-  const take = Math.min(2, keys.length)
-  await bucket.put('track-position', JSON.stringify((cursor + take) % keys.length))
+  const people = await profiles(bucket)
+  const saved = new Set(people.flatMap((p) => Object.keys(p.saved)))
   const base = await getJSON(bucket, 'stock.json')
+  for (const s of base.stores) {
+    if (saved.delete(String(s.id))) await notifyFavorites(bucket, people, s, now)
+  }
+  const list = await bucket.list({ prefix: 'tracked/', limit: 500 })
+  const recent = list.objects
+    .filter((s) => now - s.uploaded.getTime() < 7 * 24 * hour)
+    .map((o) => o.key.slice(8))
+    .filter((id) => !saved.has(id))
   let checked = 0
-  for (let i = 0; i < take; i++) {
-    const old = await getJSON(bucket, keys[(cursor + i) % keys.length])
-    if (old && now - old.at >= 55 * 60000) {
-      await readShop(bucket, old.shop, base, old)
-      checked++
+  for (const [name, ids] of [
+    ['favorite', [...saved].sort()],
+    ['recent', recent.sort()],
+  ]) {
+    if (!ids.length) continue
+    const position = 'track-position-' + name
+    const cursor = (await getJSON(bucket, position)) || 0
+    const take = Math.min(ids.length, 2)
+    await bucket.put(position, JSON.stringify((cursor + take) % ids.length))
+    for (let i = 0; i < take; i++) {
+      const id = ids[(cursor + i) % ids.length]
+      let old = await getJSON(bucket, 'shops/' + id)
+      if (!old) continue
+      if (now - old.at >= 55 * 60000) {
+        old = await readShop(bucket, old.shop, base, old)
+        checked++
+      }
+      if (saved.has(id)) await notifyFavorites(bucket, people, old.shop, Date.now())
     }
   }
-  return json({ tracked: keys.length, checked })
+  return json({ checked })
+}
+
+const stockWorker = String.raw`self.addEventListener('push',event=>{
+ const data=event.data?.json()||{}
+ const id=Number(data.store)
+ event.waitUntil(self.registration.showNotification(data.title||'Comps Stock',{
+   body:data.body,tag:'dg-'+id,icon:'/comps-icon.png',data:{id}
+ }))
+})
+self.addEventListener('notificationclick',event=>{
+ event.notification.close()
+ const id=event.notification.data?.id
+ event.waitUntil(clients.openWindow('/#stock'+(id?'/'+id:'')))
+})`
+const webEnc = new TextEncoder()
+const b64url = (bytes) =>
+  btoa(String.fromCharCode(...new Uint8Array(bytes)))
+    .replaceAll('+', '-')
+    .replaceAll('/', '_')
+    .replaceAll('=', '')
+async function vapidKeys(bucket) {
+  const saved = await getJSON(bucket, 'private/push-v1')
+  if (saved) return saved
+  const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, [
+    'sign',
+    'verify',
+  ])
+  const jwk = await crypto.subtle.exportKey('jwk', pair.privateKey)
+  const next = {
+    publicKey: b64url(await crypto.subtle.exportKey('raw', pair.publicKey)),
+    privateKey: jwk.d,
+    subject: 'https://comps-studio.keenwave262144.chatgpt.site/',
+  }
+  const created = await bucket.put('private/push-v1', JSON.stringify(next), {
+    onlyIf: { etagDoesNotMatch: '*' },
+  })
+  return created ? next : getJSON(bucket, 'private/push-v1')
+}
+export function validSubscription(sub) {
+  try {
+    const url = new URL(sub.endpoint)
+    return (
+      url.protocol === 'https:' &&
+      !url.port &&
+      !url.username &&
+      !url.password &&
+      url.pathname.length > 10 &&
+      /^(?:fcm\.googleapis\.com|web\.push\.apple\.com|(?:[a-z0-9-]+\.)*push\.services\.mozilla\.com|(?:[a-z0-9-]+\.)*notify\.windows\.com)$/.test(
+        url.hostname,
+      ) &&
+      /^[A-Za-z0-9_-]{87}$/.test(sub.keys.p256dh) &&
+      /^[A-Za-z0-9_-]{22}$/.test(sub.keys.auth)
+    )
+  } catch {
+    return false
+  }
+}
+async function notifyBrowser(bucket, sub, message) {
+  const payload = await WebNotifier.buildPushPayload(
+    { data: message, options: { ttl: 3600, urgency: 'high' } },
+    sub,
+    await vapidKeys(bucket),
+  )
+  const response = await fetch(sub.endpoint, {
+    ...payload,
+    redirect: 'error',
+    signal: AbortSignal.timeout(9000),
+  })
+  if (response.ok) return 'sent'
+  return [404, 410].includes(response.status) ? 'expired' : 'retry'
+}
+async function favoriteData(bucket, user, body) {
+  const key = 'favorites/' + user
+  const entry = await bucket.get(key)
+  const profile = entry ? await entry.json() : { saved: {}, devices: {} }
+  const home = await getJSON(bucket, 'stock.json')
+  const now = Date.now()
+  if (body.store !== undefined) {
+    const id = body.store
+    if (!Number.isSafeInteger(id) || id <= 0 || typeof body.favorite !== 'boolean')
+      return error(400, 'Invalid favorite')
+    if (body.favorite) {
+      if (!home.stores.some((s) => s.id === id) && !(await bucket.head('shops/' + id)))
+        return error(404, 'Open the store first')
+      profile.saved[id] ??= now
+    } else delete profile.saved[id]
+  }
+  if (body.device !== undefined) {
+    if (!/^[a-f0-9-]{36}$/.test(body.device)) return error(400, 'Invalid device')
+    if (body.subscription === null) delete profile.devices[body.device]
+    else if (body.subscription) {
+      if (!validSubscription(body.subscription)) return error(400, 'Unsupported subscription')
+      profile.devices[body.device] = { sub: body.subscription, since: now }
+    }
+  }
+  if (body.store !== undefined || body.subscription !== undefined) {
+    const wrote = await bucket.put(key, JSON.stringify(profile), {
+      onlyIf: entry ? { etagMatches: entry.etag } : { etagDoesNotMatch: '*' },
+    })
+    if (!wrote) return error(409, 'Favorites changed. Refresh and try again.')
+  }
+  const stores = await mapLimit(Object.keys(profile.saved), 4, async (id) => {
+    const shop = home.stores.find((s) => s.id === Number(id)) || (await getJSON(bucket, 'shops/' + id))?.shop
+    if (!shop) return null
+    return {
+      ...shop,
+      items: shop.items.map(({ name, upc, state }) => ({
+        name,
+        upc,
+        state: state && {
+          at: state.at,
+          count: state.count,
+          rise: state.rise,
+          pending: state.pending,
+          floor: state.floor,
+        },
+      })),
+    }
+  })
+  return json({
+    stores: stores.filter(Boolean),
+    pushReady: !!home.pushReady,
+    enabled: !!profile.devices[body.device],
+  })
+}
+async function profiles(bucket) {
+  const result = []
+  let cursor
+  do {
+    const page = await bucket.list({ prefix: 'favorites/', cursor, limit: 100 })
+    for (const obj of page.objects) {
+      const data = await getJSON(bucket, obj.key)
+      if (data && Object.keys(data.saved).length) result.push({ key: obj.key, ...data })
+    }
+    cursor = page.truncated ? page.cursor : undefined
+  } while (cursor)
+  return result
+}
+export function eligibleRise(shop, since, now) {
+  const items = shop.items.filter(
+    ({ state: s }) =>
+      s?.rise &&
+      s.rise.at > since &&
+      s.rise.at <= now &&
+      now - s.rise.at <= 3 * hour &&
+      now - s.at <= 3 * hour &&
+      s.count > Math.max(s.floor, s.rise.from),
+  )
+  if (!items.length) return null
+  const at = Math.max(...items.map((i) => i.state.rise.at))
+  return {
+    at,
+    store: shop.id,
+    title: 'Dollar General · Likely restock',
+    body:
+      shop.address +
+      ' · ' +
+      items
+        .filter((i) => i.state.rise.at === at)
+        .map((i) => i.name)
+        .join(', '),
+  }
+}
+async function notifyFavorites(bucket, people, shop, now) {
+  for (const p of people) {
+    if (!p.saved[shop.id]) continue
+    for (const [device, d] of Object.entries(p.devices)) {
+      const message = eligibleRise(shop, Math.max(p.saved[shop.id], d.since), now)
+      if (!message) continue
+      const key = 'delivered/' + p.key.slice(10) + '/' + device + '/' + shop.id
+      const prior = await getJSON(bucket, key)
+      if (prior?.at >= message.at) continue
+      try {
+        const status = await notifyBrowser(bucket, d.sub, message)
+        if (status === 'sent') await bucket.put(key, JSON.stringify({ at: message.at }))
+        if (status === 'expired') {
+          const current = await bucket.get(p.key)
+          const profile = await current.json()
+          if (profile.devices[device]?.sub.endpoint === d.sub.endpoint) {
+            delete profile.devices[device]
+            await bucket.put(p.key, JSON.stringify(profile), { onlyIf: { etagMatches: current.etag } })
+          }
+        }
+      } catch {
+        console.warn('Web Push delivery failed for a favorite')
+      }
+    }
+  }
 }
