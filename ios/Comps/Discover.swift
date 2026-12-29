@@ -447,6 +447,45 @@ private struct StockSheet:View {
     @State private var days=7
     @State private var storeID=0
     @State private var onlyRises=false
+    @State private var favorites:[Inventory.Shop]=[]
+    @State private var updating=false
+    @State private var favoriteError=""
+    @State private var ready=false
+    @State private var showFavorites=false
+    private struct SavedStores:Decodable {let stores:[Inventory.Shop];let pushReady:Bool}
+    private func syncFavorites(_ shop:Inventory.Shop?=nil) async {
+        guard let session=app.member else {favorites=[];return}
+        guard !updating else{return}
+        updating=true
+        defer{updating=false}
+        var body:[String:Any]=[:]
+        if let shop {body=["store":shop.id,"favorite":!favorites.contains(where:{$0.id==shop.id})]}
+        do {
+            var req=URLRequest(url:URL(string:stockHost+"/stock/favorites")!,timeoutInterval:18)
+            req.httpMethod="POST"
+            req.setValue("Bearer "+session.access_token,forHTTPHeaderField:"Authorization")
+            req.setValue("application/json",forHTTPHeaderField:"Content-Type")
+            req.httpBody=try JSONSerialization.data(withJSONObject:body)
+            let (data,response)=try await MemberAPI.client.data(for:req)
+            guard (response as? HTTPURLResponse)?.statusCode==200 else {throw URLError(.badServerResponse)}
+            let saved=try JSONDecoder().decode(SavedStores.self,from:data)
+            guard app.member?.user.id==session.user.id else{return}
+            favorites=saved.stores
+            ready=saved.pushReady
+            favoriteError=""
+        } catch {favoriteError="Couldn’t sync favorites. Check sign-in and pull down to retry."}
+    }
+    private var favoriteSection:some View {
+        Section {
+            if app.member==nil {
+                NavigationLink {AccountScreen()} label:{Label("Sign in to save stores",systemImage:"star")}
+            } else {
+                Toggle("Favorites only (\(favorites.count))",isOn:$showFavorites)
+                if !favoriteError.isEmpty {Text(favoriteError).font(.caption)}
+                if showFavorites && favorites.isEmpty {Text("Tap the star at a store to keep tracking it.")}
+            }
+        } footer:{Text("Favorites stay tracked across ZIP searches until you remove them.")}
+    }
     private func miles(_ shop:Inventory.Shop)->Double {
         let origin=location.point ?? center ?? CLLocation(latitude:32.6469,longitude:-97.3325)
         return origin.distance(from:CLLocation(latitude:shop.lat,longitude:shop.lon))/1609.344
@@ -506,6 +545,8 @@ private struct StockSheet:View {
                     if searching {ProgressView("Checking stores…")}
                     if partial {Text("Showing available stores. Some locations may be missing.").font(.caption)}
                 }
+                favoriteSection
+                if !favorites.isEmpty {notifications(favorites.map{$0.id})}
                 if !errorText.isEmpty {Text(errorText)}
                 if let data=snapshot {
                     let shops=data.stores.sorted{miles($0)<miles($1)}
@@ -524,9 +565,11 @@ private struct StockSheet:View {
                     }
                     let nearby=shops.filter{miles($0)<=Double(radius)}
                     if more { Button("Load more stores"){limit+=6;Task{await search(zip)}}.disabled(searching) }
-                    if nearby.isEmpty { Text("No tracked stores in range. Try a wider area or reset to 76134.") }
+                    if showFavorites {
+                        ForEach(favorites){shop in shopSection(shop)}
+                    } else if nearby.isEmpty { Text("No tracked stores in range. Try a wider area or reset to 76134.") }
                     else {
-                        notifications(data,nearby.map{$0.id})
+
                         history(data,nearby)
                         Toggle("Recent restocks only",isOn:$onlyRises)
                         let shown=nearby.filter{shop in !onlyRises || shop.items.contains{$0.label=="Likely restock"}}
@@ -537,31 +580,32 @@ private struct StockSheet:View {
             }
             .navigationTitle("Local stock")
             .toolbar {Button("Done"){dismiss()}}
-            .refreshable {await refresh()}
+            .refreshable {await refresh();await syncFavorites()}
+            .task(id:app.member?.user.id){favorites=[];showFavorites=false;await syncFavorites()}
             .onChange(of:radius){storeID=0}
             .onChange(of:location.point){storeID=0}
             .task {
                 while !Task.isCancelled {
                     await refresh()
-                    do {try await Task.sleep(for:.seconds(300))} catch {break}
+                    do {try await Task.sleep(for:.seconds(300));await syncFavorites()} catch {break}
                 }
             }
         }
     }
-    private func notifications(_ data:Inventory,_ ids:[Int])->some View {
+    private func notifications(_ ids:[Int])->some View {
         Section {
             if let session=app.member {
-                if data.pushReady==true {
+                if ready {
                     Button {Task {await alerts.enable(ids,app:app)}} label:{
                         Label(alerts.active.isEmpty ? "Notify me · \(ids.count) stores" : "Update alerts · \(ids.count) stores",systemImage:"bell.badge")
                     }
-                } else {Label("Push setup pending",systemImage:"bell.slash")}
+                } else {Link("Web alerts · Open Comps in Safari",destination:URL(string:stockHost+"/#stock")!)}
                 if !alerts.active.isEmpty {
                     Button("Turn off alerts (\(alerts.active.count) stores)"){Task{await alerts.disable(session)}}
                 }
                 if !alerts.message.isEmpty {Text(alerts.message).font(.caption)}
             } else {Label("Sign in for restock alerts",systemImage:"bell")}
-        } footer:{Text("Alerts follow saved stores, not your movements. Two higher readings suggest a delivery. Shelf stock can differ.")}
+        } footer:{Text("Two elevated readings trigger a likely restock. For web alerts, add Comps to your Home Screen, sign in and enable alerts.")}
     }
     private struct Day:Identifiable {let id:Date;let count:Int}
     private func history(_ data:Inventory,_ shops:[Inventory.Shop])->some View {
@@ -596,21 +640,33 @@ private struct StockSheet:View {
         } header:{Text("Restock history")} footer:{Text("One event per store per check · Central time")}
     }
     private func shopSection(_ shop:Inventory.Shop)->some View {
-        Section {
-            ForEach(shop.items.filter{!onlyRises || $0.label=="Likely restock"}) { item in
-                HStack {
-                    VStack(alignment:.leading,spacing:4){
-                        Text(item.name).font(.subheadline.weight(.medium))
-                        Text(item.label).font(.caption).foregroundStyle(item.label=="Likely restock" ? Color.gain : Color.secondary)
+        let saved=favorites.contains{$0.id==shop.id}
+        return Section {
+            NavigationLink {StockTrend(shop:shop,zip:zip)} label:{
+                VStack(alignment:.leading,spacing:5){
+                    Text(shop.address).font(.headline)
+                    Label("Inventory history · #\(shop.id)",systemImage:"chart.xyaxis.line").font(.caption).foregroundStyle(Color.ember)
+                }
+            }
+            if app.member != nil {
+                Button {Task{await syncFavorites(shop)}} label:{
+                    Label(saved ? "Remove from favorites" : "Favorite store",systemImage:saved ? "star.fill" : "star")
+                }.disabled(updating)
+            }
+            ForEach(shop.items.filter{showFavorites || !onlyRises || $0.label=="Likely restock"}) { item in
+                NavigationLink {StockTrend(shop:shop,zip:zip,initial:item.upc)} label:{
+                    HStack {
+                        VStack(alignment:.leading,spacing:4){
+                            Text(item.name).font(.subheadline.weight(.medium))
+                            Text(item.label).font(.caption).foregroundStyle(item.label=="Likely restock" ? Color.gain : Color.secondary)
+                        }
+                        Spacer()
+                        Text(item.label=="Stale" ? "—" : String(item.state?.count ?? 0)).font(.title3.bold()).monospacedDigit()
                     }
-                    Spacer()
-                    Text(item.label=="Stale" ? "—" : String(item.state?.count ?? 0)).font(.title3.bold()).monospacedDigit()
                 }
             }
         } header:{
-            NavigationLink {StockTrend(shop:shop,zip:zip)} label:{
-                Label("\(shop.address) · \(miles(shop),specifier:"%.1f") mi",systemImage:"chart.xyaxis.line")
-            }.textCase(nil)
+            if !showFavorites {Text("\(miles(shop),specifier:"%.1f") mi")}
         }
     }
 }
@@ -634,9 +690,10 @@ private struct DGResult:Decodable {
 private struct StockTrend:View {
     let shop:Inventory.Shop
     let zip:String
+    var initial:String?=nil
     @State private var result:DGResult?
     @State private var selected=""
-    @State private var period=7
+    @State private var period=1
     @State private var failed=false
     struct Point:Identifiable {
         let id:Date
@@ -685,6 +742,7 @@ private struct StockTrend:View {
                             .chartXScale(domain:Date().addingTimeInterval(-Double(period)*86400)...Date())
                             .chartYScale(domain:0...max(2,points.map{$0.count}.max() ?? 0))
                             .frame(height:190)
+                            DisclosureGroup("View readings"){ForEach(points.reversed()){p in HStack{Text(p.id.formatted());Spacer();Text(String(p.count)).monospacedDigit()}.font(.caption)}}
                             Text("\(points.count) checks since \(points[0].id.formatted()). Gaps over four hours are left blank.").font(.caption)
                         } else {Text("No readings in this period.")}
                     }
@@ -699,7 +757,7 @@ private struct StockTrend:View {
             } else if !failed {ProgressView("Loading store history")}
         }
         .navigationTitle(shop.address).navigationBarTitleDisplayMode(.inline)
-        .task {selected=shop.items.first?.upc ?? "";await load()}
+        .task {selected=initial ?? shop.items.first?.upc ?? "";await load()}
         .refreshable {await load()}
     }
 }
