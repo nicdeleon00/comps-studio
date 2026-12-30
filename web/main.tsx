@@ -427,6 +427,13 @@ function App() {
     [offers, setOffers] = useState([blank(), blank()])
   const damaged = useRef(false)
   const cloud = useCloud()
+  useEffect(() => {
+    if (overlay === 'account' && !cloud.value) return
+    const url = new URL(location.href)
+    if (!url.searchParams.has('join')) return
+    url.searchParams.delete('join')
+    history.replaceState(history.state, '', url)
+  }, [overlay, cloud.value])
   const [local, update] = useState<Book>(() => {
     try {
       const text = localStorage.getItem(storage)

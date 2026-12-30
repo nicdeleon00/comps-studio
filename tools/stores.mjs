@@ -32,4 +32,6 @@ for (let offset = 0; offset < 50000;) {
   if (!data.exceededTransferLimit || !data.features.length) break
 }
 if (rows.size < 16000 || !rows.has(4483) || !rows.has(1379)) throw Error('Incomplete directory')
-await writeFile('hosting/dg-stores.json', JSON.stringify([...rows.values()].sort((a, b) => a[0] - b[0])))
+const stores = [...rows.values()].sort((a, b) => a[0] - b[0])
+await writeFile('hosting/dg-stores.json', JSON.stringify(stores))
+await writeFile('public/feed/near.json', JSON.stringify(stores.map(([id,,zip,lat,lon]) => [id,Number(zip),lat,lon])))
