@@ -3,7 +3,7 @@ import {grades,type Grade} from './planner.ts'
 import {Chart,Segments,useApp} from './ui.tsx'
 import {historyFor} from './feed.ts'
 import type {Point,Lot} from './model.ts'
-import {cents,money,windowed,finish} from './model.ts'
+import {quote,cents,money,windowed,finish} from './model.ts'
 let cache:Promise<Record<string,Grade>>|undefined,version=''
 export function usePrices(){
   const {info}=useApp()
@@ -58,4 +58,54 @@ export function HoldingHistory({lots}:{lots:Lot[]}){
     <button className="link" onClick={()=>open(p,lot.variant)}>{p.set} · Inspect →</button>
     {p.type==='sealed'?<Chart data={points}/>:<Comparison key={lot.id} id={p.id} raw={raw} days={days} data={points}/>}
   </details>
+}
+
+import type {Cloud,Mark} from './cloud.ts'
+const key='comps.guest.marks.v1'
+function guest():Mark[]{
+  try{
+    const rows=JSON.parse(localStorage.getItem(key)||'[]')
+    if(Array.isArray(rows))return rows.filter(m=>m&&/^\d{4}-\d{2}-\d{2}$/.test(m.day)&&[m.raw,m.graded,m.sealed,m.missing].every(Number.isSafeInteger))
+  }catch{}
+  return []
+}
+type Slice='total'|'raw'|'graded'|'sealed'
+export function Portfolio({cloud}:{cloud:Cloud}){
+  const {products,book,offline}=useApp()
+  const [view,show]=useState<Slice>('total'),[days,range]=useState('90')
+  const [saved,set]=useState(guest)
+  const account=cloud.value
+  const day=new Date().toISOString().slice(0,10)
+  const mark:Mark={day,raw:0,graded:0,sealed:0,missing:0}
+  for(const l of book.lots){
+    const p=products.get(l.product),price=quote(p,l)
+    if(price==null){mark.missing+=l.count;continue}
+    mark[l.condition==='Graded'?'graded':p?.type==='sealed'?'sealed':'raw']+=price*l.count
+  }
+  const old=account?account.snap.marks||[]:saved
+  const same=old.some(m=>m.day===day&&m.raw===mark.raw&&m.sealed===mark.sealed&&m.graded===mark.graded&&m.missing===mark.missing)
+  const rows=[...old.filter(m=>m.day<day),mark].slice(-730)
+  useEffect(()=>{
+    if(same||offline||account?.conflict||account?.pending||(!book.lots.length&&!old.length))return
+    if(!account){
+      try{localStorage.setItem(key,JSON.stringify(rows));set(rows)}catch{}
+      return
+    }
+    if(cloud.busy)return
+    const t=setTimeout(()=>void cloud.run('mark',{...mark,rev:account.snap.rev},true),500)
+    return ()=>clearTimeout(t)
+  },[day,mark.raw,mark.graded,mark.sealed,mark.missing,account?.snap.code,account?.snap.rev,account?.pending,account?.conflict,offline,same,cloud.busy])
+  if(!book.lots.length&&!old.length)return null
+  const value=(m:Mark,v:Slice)=>v==='total'?m.raw+m.graded+m.sealed:m[v]
+  const line=windowed(rows.map(m=>[m.day,value(m,view)/100] as Point),Number(days))
+  const first=line[0][1],last=line.at(-1)![1]
+  return <section className="portfolio historyPanel">
+    <div className="historyControls"><h2>All binders</h2><Segments items={[['7','7D'],['30','30D'],['90','90D'],['0','All']]} value={days} set={range}/></div>
+    <div className="comparison">{(['total','raw','graded','sealed'] as const).map(k=>
+      <button key={k} aria-pressed={view===k} onClick={()=>show(k)}><small>{k}</small><strong>{money(value(mark,k))}</strong></button>)}</div>
+    {line.length>1?<><p>{last>first?'+':''}{money(Math.round((last-first)*100))} since {line[0][0]} · {line.length} observations</p><Chart key={view+days} data={line}/></>:<>
+    <div className="allocation">{(['raw','graded','sealed'] as const).map(k=><i key={k} style={{width:100*mark[k]/Math.max(1,value(mark,'total'))+'%'}}/>)}</div>
+    <small>First observation · {day}. The trend line starts with a second day.</small></>}
+    <p>Daily snapshots when viewed · Includes purchases and sales. Graded copies use saved values. {mark.missing?mark.missing+' unpriced copies excluded.':''} {account?'Private to your account.':'Saved on this device.'}</p>
+  </section>
 }

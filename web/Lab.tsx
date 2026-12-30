@@ -5,7 +5,7 @@ import { ArrowUpRight, ChevronRight, Scale } from 'lucide-react'
 import { findProducts, money, quote, cents, inputMoney } from './model.ts'
 import type { Product } from './model.ts'
 import { useApp, Photo, Segments } from './ui.tsx'
-import { partial,japanese,plan, grading, rates, formats, printStatus, type Grade as Row } from './planner.ts'
+import { basic,partial,japanese,plan, grading, rates, formats, printStatus, type Grade as Row } from './planner.ts'
 import './lab.css'
 
 const pct=(ratio:number)=>(ratio*100).toFixed(1)+'%'
@@ -13,9 +13,9 @@ const signed=(n:number)=>(n>0?'+':'')+money(n)
 function Reference({sid}:{sid?:string}){
   return <details className="labNotes"><summary>How to read these estimates</summary>
     <p>Return is the average gross market value of modeled pulls divided by the product price. A few expensive cards can pull this average far above a typical opening. It isn’t the probability of making money.</p>
-    <p>We assume independent packs and equal odds within each rarity. We count four common and three uncommon cards, approximate the rare slot after double and ultra rares, and omit reverse foils, unmodeled rarities, accessories, promos, taxes and selling costs. The first tracked printing supplies each card’s value. A higher rarity can share a pack with another hit.</p>
+    <p>We assume independent packs and equal odds within each rarity. Standard Scarlet & Violet packs use four commons and three uncommons. Basic ten-card models count only five commons and three uncommons. Partial estimates omit unverified hits. We approximate the rare slot after double and ultra rares, and omit reverse foils, unmodeled rarities, accessories, promos, taxes and selling costs. The first tracked printing supplies each card’s value. A higher rarity can share a pack with another hit.</p>
     <p>MSRP uses reference prices for standard formats, without claiming availability. Use your offer for local discounts. The set plan compares every mix of available formats up to 144 packs, then fills missing cards with singles. Duplicate resale is excluded. Ownership counts one copy per catalog entry, any finish.</p>
-    <a href="https://tcgrate.com/pokemon/pull-rates/" target="_blank" rel="noreferrer">Pull rates ↗</a>
+    <a href="https://bulbapedia.bulbagarden.net/wiki/Pull_ratio" target="_blank" rel="noreferrer">Pack structure ↗</a> · <a href="https://tcgrate.com/pokemon/pull-rates/" target="_blank" rel="noreferrer">Pull rates ↗</a>
     {' · '}<a href="https://pullnomics.com/guides/pokemon-tcg-pull-rates-by-set" target="_blank" rel="noreferrer">English set data ↗</a>
     {sid&&japanese.has(sid)&&<a href="https://wooprtcg.com.au/guides/japanese-pokemon-pull-rates-box-guarantees"> · Japanese box estimates ↗</a>}
     {sid==='23237'&&<> · <a href="https://www.pokebeach.com/2023/09/scarlet-violet-151-complete-set-guide-card-images-products-demigod-packs-store-giveaways-and-more" target="_blank" rel="noreferrer">151 product details ↗</a></>}
@@ -65,11 +65,16 @@ function ShoppingList({need}:{need:Product[]}){
   const [show,toggle]=useState(false)
   const {notice}=useApp()
   const lines=need.map(p=>'1 '+p.name+' ['+p.code+'] '+p.number.split('/')[0]).join('\n')
-  return <div className="shopping"><button className="primary" onClick={async()=>{
-    toggle(true)
-    try{await navigator.clipboard.writeText(lines);notice('Missing cards copied')}catch{notice('Select and copy the list below')}
-  }}>Buy the missing singles · {need.length}</button>
-  {show&&<><p>Paste into TCGplayer Mass Entry. Select the correct Pokémon language, check unmatched cards, finishes and shipping, then add to your cart there.</p>
+  const batches=Array.from({length:Math.ceil(need.length/120)},(_,i)=>need.slice(i*120,i*120+120))
+  return <div className="shopping">
+    {batches.map((batch,i)=>{
+      const line=batch[0].type==='ja'?'Pokemon Japan':'Pokemon'
+      const url='https://www.tcgplayer.com/massentry?c='+encodeURIComponent(batch.map(p=>'1-'+p.id).join('||'))+'&productline='+encodeURIComponent(line)
+      return <a className="primary" key={i} href={url} target="_blank" rel="noreferrer">Buy the missing singles · {i*120+1}–{i*120+batch.length}</a>
+    })}
+    <p>TCGplayer opens with your list filled in. Review printing and condition, then select Add to Cart. {batches.length>1?'Open each group once for the full set.':''}</p>
+    <button className="link" onClick={async()=>{toggle(true);try{await navigator.clipboard.writeText(lines);notice('Missing cards copied')}catch{notice('Select and copy the list below')}}}>Copy list instead</button>
+    {show&&<>
     <textarea aria-label="Missing singles" readOnly onFocus={e=>e.target.select()} value={lines}/>
     <a href="https://www.tcgplayer.com/massentry" target="_blank" rel="noreferrer">Open TCGplayer Mass Entry ↗</a></>}</div>
 }
@@ -96,7 +101,8 @@ function SetPlanner({sid,retail,set}:{sid:string;retail:boolean;set:(v:boolean)=
       <div className="labMetrics"><Metric name="Buy singles" value={money(singles)}/><Metric name="Lowest estimate" value={money(best.total)}/><Metric name="Expected savings" value={money(singles-best.total)}/></div>
       <strong className="labDecision">{!need.length?'Set complete':!model.options.length?'Singles estimate only':best.qty?best.packs+' packs, then singles':'Singles cost less'}</strong>
       {best.mix.length>0&&<ol className="mix">{best.mix.map(({item,qty})=><li key={item.id}>{qty} × {item.name} · {money(qty*item.price)}</li>)}<li>Recheck your pulls, then buy the remaining singles · ~{money(best.remaining)}</li></ol>}
-      {partial(sid)&&<p>Partial estimate using only the pull tiers listed below. Other hits may reduce the singles budget.</p>}
+      {basic.has(sid)&&<p>Only common and uncommon slots are modeled for this set. Rare and special hits may change the cheapest choice.</p>}
+      {!basic.has(sid)&&partial(sid)&&<p>Partial estimate using only the pull tiers listed below. Other hits may reduce the singles budget.</p>}
       {japanese.has(sid)&&<p>Standard Japanese box estimate of three Art Rares in 30 packs. Sealed box pulls are correlated. Enter your own price below.</p>}
       <p>{!need.length?'Every catalog entry is represented.':!model.options.length?rates[sid]?'Enter a local pack or box price below to compare it with singles.':'Only singles are priced here. Set-specific pull odds are unverified.':best.qty?best.newCards.toFixed(1)+' expected new cards. Allow '+money(best.remaining)+' for remaining singles.':'Opening sealed products costs more on average than the missing cards they replace.'}</p>
       {model.unpriced>0&&<p>{model.unpriced} missing cards have no quote and are excluded from totals.</p>}
@@ -192,7 +198,7 @@ function SetPicker(){
     <p>Pinned sets come first, then your most complete sets.</p>
     <input aria-label="Find a set" className="labSearch" type="search" placeholder="Set name or code" value={q} onChange={e=>search(e.target.value)}/>
     {matches.slice(0,limit).map(m=><button className="labSingle" key={m.id} onClick={()=>go('lab/set/'+m.id)}>
-      <Photo p={m.art}/><span><strong>{m.pinned?'★ ':''}{m.set}</strong><small>{m.type==='en'?'EN':'JP'} · {m.code} · {japanese.has(m.id)?'Enter pack price · AR only':m.supported?'Packs + singles':'Singles'} {printStatus(m.id)}</small></span>
+      <Photo p={m.art}/><span><strong>{m.pinned?'★ ':''}{m.set}</strong><small>{m.type==='en'?'EN':'JP'} · {m.code} · {japanese.has(m.id)?'Enter pack price · AR only':basic.has(m.id)?'Common & uncommon estimates':m.supported?'Packs + singles':'Singles'} {printStatus(m.id)}</small></span>
       <span>{m.count}/{m.total}</span>
     </button>)}
     {!matches.length&&<p>No matching sets.</p>}

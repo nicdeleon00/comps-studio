@@ -3,7 +3,10 @@ import { quote } from './model.ts'
 import guide from '../public/feed/guide.json' with { type: 'json' }
 
 export type Grade = {history?:[string,number,number][];nine:number; ten:number; total:number; gems:number; date:string;url:string;provider?:string;popDate?:string;nineDate?:string;tenDate?:string;nineSales?:number;tenSales?:number}
-export const grades:Record<string,Grade> = guide.grades
+export const grades:Record<string,Grade> = Object.fromEntries(Object.entries(guide.grades).map(([id,row])=>{
+  const history='history' in row?row.history.filter((t):t is [string,number,number]=>t.length===3&&typeof t[0]==='string'&&typeof t[1]==='number'&&typeof t[2]==='number'):undefined
+  return [id,{...row,history}]
+}))
 export const formats:Record<string,{packs:number;retail:number}>=guide.packs
 export const rates:Record<string,number[]> = guide.rates
 // Pullnomics per-set data, Sword & Shield columns are V, VMAX, full art.

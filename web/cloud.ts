@@ -18,12 +18,15 @@ type Swap = {
   id: string
   code: string
   outgoing: boolean
+  giving?:Card[]
+  receiving?:Card[]
   give: Card
   take: Card
   confirmed: boolean
   stage: 'proposed' | 'accepted' | 'cancelled' | 'completed'
 }
-type Snapshot = { rev: number; code: string; book: Book; shared: string[]; friends: Friend[]; trades: Swap[] }
+export type Mark={day:string;raw:number;graded:number;sealed:number;missing:number}
+type Snapshot = { marks?:Mark[]; rev: number; code: string; book: Book; shared: string[]; friends: Friend[]; trades: Swap[] }
 type State = { session: Session; snap: Snapshot; pending?: string; conflict?: Snapshot }
 export const canRegister = true
 async function post(path: string, body: unknown, token?: string) {
@@ -46,7 +49,7 @@ async function post(path: string, body: unknown, token?: string) {
   return data
 }
 async function rpc(session: Session, action: string, args: object = {}): Promise<Snapshot> {
-  const data = await post('/rest/v1/rpc/studio_run', { action, args }, session.access_token)
+  const data = await post('/rest/v1/rpc/studio_run', { action, args:{...args,multi:true} }, session.access_token)
   parseBook(JSON.stringify(data.book))
   return data
 }

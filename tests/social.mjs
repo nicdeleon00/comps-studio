@@ -83,11 +83,13 @@ try {
   await a.getByText(/Browse 0 entries/).waitFor()
   for (const [i, p] of [a, b].entries()) {
     await p.getByTitle('Close', { exact: true }).click()
-    await p.locator('.chase .tile').nth(i).click()
+    for(let j=0;j<(i?1:2);j++){
+    await p.locator('.chase .tile').nth(i+j*2).click()
     await btn(p, 'Add to collection').click()
     await p.getByLabel('Quantity').fill('2')
     await p.locator('dialog[open]').last().getByRole('button', { name: 'Add to collection' }).click()
     await p.getByTitle('Close', { exact: true }).click()
+    }
     await p.getByTitle('Settings').click()
     await btn(p, 'Friends & account').click()
     await sync(p)
@@ -98,13 +100,19 @@ try {
   await refresh(a)
   await a.getByTitle('Close',{exact:true}).click()
   await a.getByRole('link',{name:'Trade',exact:true}).click()
-  assert.equal(await a.locator('.pickSwap').count(),2)
+  assert.equal(await a.locator('.pickSwap').count(),3)
+  await a.locator('.pickSwap').first().click()
   await a.locator('.pickSwap').first().click()
   await a.locator('.pickSwap').first().click()
   await btn(a, 'Send offer').click()
   await a.getByText(/· proposed/).waitFor()
   await btn(a,'Friends & sharing').click()
   await refresh(b)
+  assert.equal(await b.locator('.exchange .swapCard').count(),3)
+  const before=await state(users[1],'read',{multi:true})
+  assert.equal(before.trades[0].giving.length,2)
+  assert.equal((await state(users[1])).trades.length,0)
+  await assert.rejects(state(users[1],'accept',{id:before.trades[0].id}),/Update Comps/)
   await btn(b, 'Accept').click()
   await refresh(a)
   for (const p of [a, b]) {
@@ -117,7 +125,7 @@ try {
   await a.locator('dialog[open]').getByText(/· completed/).waitFor()
   const snapshots = await Promise.all(users.map((id) => state(id)))
   for (const s of snapshots) {
-    assert.equal(s.book.lots.length, 2)
+    assert.equal(s.book.lots.length, 3)
     assert.equal(s.book.lots[0].binder, 'Trades')
   }
   await btn(b, 'Sign out').click()

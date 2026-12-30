@@ -364,7 +364,7 @@ export function spreadsheet(book: Book, products: Map<number, Product>, sales: b
   )
 }
 const matching=(l:Lot)=>JSON.stringify([l.product,l.variant,l.grade.trim().toUpperCase(),l.condition])
-export function Collection() {
+export function Collection({portfolio}:{portfolio:React.ReactNode}) {
   const [view, setView] = useEntry('view','list')
   const { book, products, panel, edit, notice, save, open } = useApp()
   const [tab, select] = useEntry('tab','holdings'),
@@ -437,6 +437,7 @@ export function Collection() {
       />
       {!sales ? (
         <>
+          {tab==='holdings'&&portfolio}
           <div className="metrics">
             <div>
               <small>Market value</small>

@@ -1,3 +1,4 @@
+import {Portfolio} from './HoldingHistory.tsx'
 import { Stock } from './Stock.tsx'
 import { createRoot } from 'react-dom/client'
 import { useCloud } from './cloud.ts'
@@ -603,7 +604,7 @@ function App() {
             product={route.split('/')[2]}
           />
         ) : page === 'collection' ? (
-          <Collection />
+          <Collection portfolio={<Portfolio cloud={cloud}/>}/>
         ) : page === 'sets' ? (
           <Sets id={sub} key={sub} />
         ) : page === 'watchlist' ? (

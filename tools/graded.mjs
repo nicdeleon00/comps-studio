@@ -40,6 +40,37 @@ export function queue(catalog,guide,day,limit){
   const retry=sorted.filter(c=>!c.prior&&Number.isFinite(c.age)&&c.age>=60)
   return [...new Set([...due.slice(0,Math.floor(limit*.25)),...fresh.filter(c=>c.lang==='ja').slice(0,Math.floor(limit*.05)),...fresh,...due,...retry])].slice(0,limit)
 }
+export function pairedHistory(id,row,data){
+  if(!row.pi||!data||row.pi!==data.pokeinvest_id||String(id)!==String(data.tcgplayer_id)||data.currency!=='USD')return []
+  const extract=label=>new Map((data.grades?.[label]||[]).filter(p=>date(p.date)&&p.basis==='median'&&p.sales>=3&&Number.isFinite(p.price_usd)&&p.price_usd>0&&p.price_usd<1e7).map(p=>[p.date,p.price_usd]))
+  const nine=extract('PSA 9'),ten=extract('PSA 10')
+  return [...nine].filter(([day])=>ten.has(day)&&day<row.date).map(([day,v])=>[day,v,ten.get(day)]).sort((a,b)=>a[0].localeCompare(b[0])).slice(-260)
+}
+export function mergeHistory(row,additions=[]){
+  const points=new Map([...additions,...(row.history||[]),[row.date,row.nine,row.ten]].map(p=>[p[0],p]))
+  return [...points.values()].sort((a,b)=>a[0].localeCompare(b[0])).slice(-365)
+}
+export async function fillHistory(guide,limit,day){
+  const batch=Object.entries(guide.grades).filter(([,row])=>row.pi&&!row.backfilled&&(!row.tried||Date.parse(day)-Date.parse(row.tried)>30*86400000))
+    .sort(([,a],[,b])=>b.ten-a.ten).slice(0,limit)
+  let calls=0,filled=0,errors=0
+  for(const [id,row] of batch){
+    calls++
+    try{
+      const res=await fetch('https://www.pokeinvest.io/mcp',{method:'POST',redirect:'error',signal:AbortSignal.timeout(15000),
+        headers:{'content-type':'application/json',accept:'application/json, text/event-stream'},
+        body:JSON.stringify({jsonrpc:'2.0',id:calls,method:'tools/call',params:{name:'get_price_history',arguments:{card:row.pi}}})})
+      if([401,403,429].includes(res.status))break
+      const data=(await res.json()).result?.structuredContent
+      if(!data?.grades)throw Error('Unavailable')
+      const points=pairedHistory(id,row,data)
+      row.tried=day
+      if(points.length){row.history=mergeHistory(row,points);row.backfilled=day;filled++}
+    }catch{if(++errors>=3)break}
+    await wait(600)
+  }
+  return {calls,filled,errors}
+}
 async function run(){
   const seed=process.argv.includes('--seed')
   const dir=seed?'public/feed/':'dist/feed/'
@@ -51,7 +82,14 @@ async function run(){
     const previous=await res.json()
     if(!previous.grades||Object.keys(previous.grades).length<13)throw Error('Invalid PSA baseline')
     for(const [key,row] of Object.entries(previous.grades)){
-      if(!guide.grades[key]||row.date>=guide.grades[key].date)guide.grades[key]=row
+      const bundled=guide.grades[key]
+      if(!bundled||row.date>=bundled.date){
+        if(bundled?.backfilled&&!row.backfilled&&row.pi===bundled.pi){
+          row.history=mergeHistory(row,bundled.history)
+          row.backfilled=bundled.backfilled
+        }
+        guide.grades[key]=row
+      }
     }
     guide.checked={...guide.checked,...previous.checked}
     if(previous.sync?.day>=(guide.sync?.day||''))guide.sync=previous.sync
@@ -63,7 +101,7 @@ async function run(){
     return
   }
   guide.checked??={}
-  const pool=queue([[await read(dir+'index.json'),'en'],[await read(dir+'index-ja.json'),'ja']],guide,day,seed?275:285)
+  const pool=queue([[await read(dir+'index.json'),'en'],[await read(dir+'index-ja.json'),'ja']],guide,day,seed?275:220)
   let calls=0,accepted=0,errors=0,missed=0
   for(const card of pool){
     calls++
@@ -83,6 +121,10 @@ async function run(){
         const prior=guide.grades[card.id]
         const history=prior?.history|| (prior?.provider?[[prior.date,prior.nine,prior.ten]]:[])
         row.history=[...history.filter(([d])=>d<day),[day,row.nine,row.ten]].slice(-365)
+        if(prior?.pi===row.pi){
+          if(prior.backfilled)row.backfilled=prior.backfilled
+          if(prior.tried)row.tried=prior.tried
+        }
         guide.grades[card.id]=row
         accepted++
       }else missed++
@@ -93,7 +135,8 @@ async function run(){
     }
     await wait(550)
   }
-  guide.sync={day,calls,accepted,missed,errors,lastSuccess:accepted?day:guide.sync?.lastSuccess||null}
+  const weekly=!seed&&accepted?await fillHistory(guide,65,day):null
+  guide.sync={day,calls,accepted,missed,errors,weekly,lastSuccess:accepted?day:guide.sync?.lastSuccess||null}
   await writeFile(output,JSON.stringify(guide,null,seed?2:0))
   console.log(guide.sync,'Coverage',Object.keys(guide.grades).length)
   if(!accepted)console.warn('::warning::No new paired PSA quotes. Kept previous coverage.')

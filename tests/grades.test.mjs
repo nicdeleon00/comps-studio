@@ -23,3 +23,14 @@ test('Rotation honors budget and avoids same-day repeats',()=>{
  assert.equal(pool.length,285)
  assert(pool.every(v=>v.id>2))
 })
+
+import {pairedHistory,mergeHistory} from '../tools/graded.mjs'
+test('Weekly charts keep only matching cards and weeks with two supported PSA medians',()=>{
+ const point={basis:'median',price_usd:21,sales:4,date:'2026-12-07'}
+ const row={pi:'pi_1',date:'2026-12-30',nine:22,ten:44}
+ const data={currency:'USD',tcgplayer_id:123,pokeinvest_id:row.pi,grades:{'PSA 9':[point],'PSA 10':[{...point,price_usd:42}]}}
+ assert.deepEqual(pairedHistory(124,row,data),[])
+ assert.deepEqual(mergeHistory(row,pairedHistory(123,row,data)),[['2026-12-07',21,42],['2026-12-30',22,44]])
+ data.grades['PSA 10'][0].basis='last'
+ assert.deepEqual(pairedHistory(123,row,data),[])
+})

@@ -83,7 +83,15 @@ function History({ data }: { data: Data }) {
       <div className="bars">
         {days.map(({ day, events }, i) => (
           <button
-            key={day}
+            key={range+day}
+            onFocus={()=>select(day)}
+            onKeyDown={e=>{
+              if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
+                e.preventDefault()
+                const next=e.key==='ArrowRight'?e.currentTarget.nextElementSibling:e.currentTarget.previousElementSibling
+                if(next instanceof HTMLButtonElement)next.focus()
+              }
+            }}
             title={day + ' · ' + events.length}
             aria-label={day + ', ' + events.length + ' likely restocks'}
             aria-pressed={current.day === day}
@@ -289,7 +297,12 @@ function ShopDetail({
             if (points.length)
               select(points.reduce((a, b) => (Math.abs(x(b[0]) - px) < Math.abs(x(a[0]) - px) ? b : a))[0])
           }}
-          onPointerLeave={() => select(undefined)}
+          onPointerDown={e=>{
+            const rect=e.currentTarget.getBoundingClientRect()
+            const px=(e.clientX-rect.left)*600/rect.width
+            if(points.length)select(points.reduce((a,b)=>Math.abs(x(b[0])-px)<Math.abs(x(a[0])-px)?b:a)[0])
+          }}
+          onPointerLeave={e=>{if(e.pointerType==='mouse')select(undefined)}}
         >
           {[0, 0.5, 1].map((v) => (
             <path d={'M12 ' + y(max * v) + 'H588'} key={v} stroke="var(--line)" />

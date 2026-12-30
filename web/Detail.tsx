@@ -142,25 +142,6 @@ export function Detail({ p, initial }: { p: Product; initial?: string }) {
           />
         </div>
         {mode === 'loading' && !points.length ? <div className="skeleton" /> : p.type==='sealed'?<Chart data={points}/>:<Comparison key={v} id={p.id} raw={variant[1]} days={days} data={points}/>}
-        {points.length > 1 && (
-          <div className="priceRange">
-            {(['Market low', 'Market median', 'Market high'] as const).map((label, i) => {
-              const prices = points.map((x) => x[1]).sort((a, b) => a - b),
-                mid = (prices.length - 1) / 2
-              const value = [
-                prices[0],
-                (prices[Math.floor(mid)] + prices[Math.ceil(mid)]) / 2,
-                prices.at(-1)!,
-              ][i]
-              return (
-                <div key={label}>
-                  <small>{label}</small>
-                  <b>{money(cents(value))}</b>
-                </div>
-              )
-            })}
-          </div>
-        )}
         {mode === 'offline' && <small>History offline. Showing available cached data.</small>}
         {switchDay && points[0]?.[0] < switchDay && (
           <small>Earlier prices use a different source before {switchDay}.</small>

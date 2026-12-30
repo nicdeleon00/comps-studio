@@ -211,12 +211,20 @@ export function Chart({ data, tiny = false }: { data: Point[]; tiny?: boolean })
     high === low ? 52 : 96 - (88 * (v - low)) / (high - low),
   ])
   const i = Math.min(cursor ?? data.length - 1, data.length - 1)
+  const sorted=tiny?[]:[...values].sort((a,b)=>a-b)
+  const mid=(sorted.length-1)/2
+  const median=(sorted[Math.floor(mid)]+sorted[Math.ceil(mid)])/2
+  function scrub(e:React.PointerEvent<SVGSVGElement>){
+    if(tiny)return
+    const r=e.currentTarget.getBoundingClientRect(), x=(e.clientX-r.left)*400/r.width
+    set(xy.reduce((best,a,j)=>Math.abs(a[0]-x)<Math.abs(xy[best][0]-x)?j:best,0))
+  }
   const path = 'M' + xy.map((a) => a.join(',')).join(' L')
   return (
     <div className={(tiny ? 'spark' : 'chart') + (values.at(-1)! >= values[0] ? ' up' : ' down')}>
       {!tiny && (
         <div className="axis">
-          <span>{data[i][0]}</span><span>Low {money(cents(low))} · High {money(cents(high))}</span>
+          <span>{data[i][0]}</span><small>{values.length} observations</small>
           <b>{money(cents(data[i][1]))}</b>
         </div>
       )}
@@ -229,16 +237,16 @@ export function Chart({ data, tiny = false }: { data: Point[]; tiny?: boolean })
           }
         }}
         viewBox="0 0 400 106"
-        role="img"
+        role={tiny?'img':'slider'}
+        aria-valuemin={tiny?undefined:1}
+        aria-valuemax={tiny?undefined:values.length}
+        aria-valuenow={tiny?undefined:i+1}
+        aria-valuetext={tiny?undefined:data[i][0]+' '+money(cents(values[i]))}
         aria-label={'Price from ' + money(cents(values[0])) + ' to ' + money(cents(values.at(-1)))}
         preserveAspectRatio="none"
-        onPointerLeave={() => set(null)}
-        onPointerMove={(e) => {
-          if (tiny) return
-          const r = e.currentTarget.getBoundingClientRect(),
-            x = ((e.clientX - r.left) * 400) / r.width
-          set(xy.reduce((best, a, j) => (Math.abs(a[0] - x) < Math.abs(xy[best][0] - x) ? j : best), 0))
-        }}
+        onPointerDown={scrub}
+        onPointerLeave={e=>{if(e.pointerType==='mouse')set(null)}}
+        onPointerMove={scrub}
       >
         <defs>
           <linearGradient id={id} x2="0" y2="1">
@@ -259,7 +267,8 @@ export function Chart({ data, tiny = false }: { data: Point[]; tiny?: boolean })
         {!tiny && (
           <>
             <line x1={xy[i][0]} x2={xy[i][0]} y2={106} stroke="currentColor" opacity=".5" />
-            <circle cx={xy[i][0]} cy={xy[i][1]} r="3.5" fill="currentColor" />
+            <circle cx={xy[i][0]} cy={xy[i][1]} r="7" fill="currentColor" opacity=".15" />
+            <circle cx={xy[i][0]} cy={xy[i][1]} r="3" fill="currentColor" stroke="var(--panel)" strokeWidth="1.5" />
           </>
         )}
       </svg>
@@ -269,6 +278,7 @@ export function Chart({ data, tiny = false }: { data: Point[]; tiny?: boolean })
           <span>{data.at(-1)![0]}</span>
         </div>
       )}
+      {!tiny&&<div className="priceRange">{[low,median,high].map((v,k)=><div key={k}><small>{['Low','Median','High'][k]}</small><b>{money(cents(v))}</b></div>)}</div>}
     </div>
   )
 }

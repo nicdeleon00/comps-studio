@@ -51,7 +51,46 @@ begin
  return jsonb_set(source,'{lots}',jsonb_build_array(incoming_lot)||rest);
 end $$;
 
-create function public.studio_run(action text,args jsonb default '{}') returns jsonb
+alter table studio.offers add column giving jsonb, add column receiving jsonb;
+create table studio.valuations(
+ member uuid not null references studio.members on delete cascade,
+ day date not null, raw bigint not null,graded bigint not null,sealed bigint not null,missing bigint not null,
+ primary key(member,day)
+);
+alter table studio.valuations enable row level security;
+revoke all on studio.valuations from public,authenticated,anon;
+
+create function studio.bundle(who uuid,ids jsonb) returns jsonb
+language plpgsql stable set search_path='' as $$
+declare cards jsonb;
+begin
+ if jsonb_typeof(ids) is distinct from 'array' or jsonb_array_length(ids) not between 1 and 20
+ then raise exception 'Choose 1 to 20 holdings';end if;
+ if (select count(distinct id) from jsonb_array_elements_text(ids) v(id))<>jsonb_array_length(ids)
+ then raise exception 'Duplicate selection';end if;
+ select jsonb_agg(c order by pos) into cards from jsonb_array_elements_text(ids) with ordinality k(id,pos)
+ join studio.visible(who) c on c->>'id'=k.id;
+ if jsonb_array_length(cards) is distinct from jsonb_array_length(ids)
+ then raise exception 'Card no longer shared';end if;
+ return cards;
+end $$;
+
+create function studio.swap_many(source jsonb,outgoing jsonb,incoming jsonb) returns jsonb
+language plpgsql set search_path='' as $$
+declare rest jsonb; additions jsonb;
+begin
+ select coalesce(jsonb_agg(case when sent is null then lot else lot||jsonb_build_object('count',(lot->>'count')::int-1) end order by pos),'[]')
+ into rest from jsonb_array_elements(source->'lots') with ordinality a(lot,pos)
+ left join jsonb_array_elements(outgoing) f(sent) on studio.card(lot)=sent
+ where sent is null or (lot->>'count')::int>1;
+ select jsonb_agg(x||jsonb_build_object('id',gen_random_uuid(),'binder','Trades','count',1,
+ 'added',floor(extract(epoch from now())*1000)::bigint) order by pos)
+ into additions from jsonb_array_elements(incoming) with ordinality b(x,pos);
+ return jsonb_set(source,'{lots}',additions||rest);
+end $$;
+revoke all on function studio.bundle(uuid,jsonb),studio.swap_many(jsonb,jsonb,jsonb) from public,anon,authenticated;
+
+create or replace function public.studio_run(action text,args jsonb default '{}') returns jsonb
 language plpgsql security definer set search_path='' as $$
 declare
  me uuid:=auth.uid(); peer uuid; mine studio.members; o studio.offers; offered jsonb; requested jsonb;
@@ -68,7 +107,14 @@ begin
    insert into studio.members(id) values(me);
  end if;
  select * into strict mine from studio.members where id=me;
- if action='save' then
+ if action='mark' then
+   if mine.rev is distinct from (args->>'rev')::bigint then raise exception 'Refresh this library first';end if;
+   if exists(select 1 from unnest(array['raw','graded','sealed','missing']) k where coalesce(args->>k,'') !~ '^[0-9]{1,16}$')
+   then raise exception 'Invalid value'; end if;
+   insert into studio.valuations(member,day,raw,graded,sealed,missing)
+   values(me,(now() at time zone 'UTC')::date,(args->>'raw')::bigint,(args->>'graded')::bigint,(args->>'sealed')::bigint,(args->>'missing')::bigint)
+   on conflict(member,day) do update set raw=excluded.raw,graded=excluded.graded,sealed=excluded.sealed,missing=excluded.missing;
+ elsif action='save' then
    op:=(args->>'op')::uuid;
    if op is null then raise exception 'Missing change ID'; end if;
    if op is distinct from mine.last_write then
@@ -104,15 +150,24 @@ begin
    else
      if not exists(select from studio.links where approved and (sender,receiver) in ((me,peer),(peer,me)))
       then raise exception 'Friendship required'; end if;
-     select x into offered from studio.visible(me) x where x->>'id'=args->>'give';
-     select x into requested from studio.visible(peer) x where x->>'id'=args->>'take';
-     if offered is null or requested is null then raise exception 'Card no longer shared'; end if;
+     offered:=studio.bundle(me,coalesce(args->'giving',jsonb_build_array(args->'give')));
+     requested:=studio.bundle(peer,coalesce(args->'receiving',jsonb_build_array(args->'take')));
      if (select count(*) from studio.offers where sender=me and stage in ('proposed','accepted'))>=20
       then raise exception 'Close an open offer first'; end if;
-     insert into studio.offers(id,sender,receiver,give,take) values((args->>'op')::uuid,me,peer,offered,requested);
+     insert into studio.offers(id,sender,receiver,give,take,giving,receiving)
+       values((args->>'op')::uuid,me,peer,offered->0,requested->0,offered,requested);
    end if;
  elsif action in ('accept','cancel','confirm') then
    select * into strict o from studio.offers where id=(args->>'id')::uuid and me in (sender,receiver);
+   offered:=coalesce(o.giving,jsonb_build_array(o.give));
+   requested:=coalesce(o.receiving,jsonb_build_array(o.take));
+   if action<>'cancel' and o.stage in ('proposed','accepted') then
+     if (jsonb_array_length(offered)>1 or jsonb_array_length(requested)>1) and args->'multi' is distinct from 'true'::jsonb
+     then raise exception 'Update Comps to view the complete trade';end if;
+     if exists(select from jsonb_array_elements(offered) c where not exists(select from studio.visible(o.sender) x where x=c))
+       or exists(select from jsonb_array_elements(requested) c where not exists(select from studio.visible(o.receiver) x where x=c))
+       then raise exception 'Card no longer shared';end if;
+   end if;
    if action='cancel' and o.stage in ('proposed','accepted') then
      update studio.offers set stage='cancelled' where id=o.id;
    elsif action='accept' and o.stage='proposed' and o.receiver=me then
@@ -120,10 +175,8 @@ begin
    elsif action='confirm' and o.stage='accepted' then
      update studio.offers set sent=sent or sender=me,received=received or receiver=me where id=o.id returning * into o;
      if o.sent and o.received then
-       if not exists(select from studio.visible(o.sender) x where x=o.give) or
-          not exists(select from studio.visible(o.receiver) x where x=o.take) then raise exception 'Card no longer shared'; end if;
-       update studio.members set book=studio.exchange(book,o.give,o.take),rev=rev+1,last_write=null where id=o.sender;
-       update studio.members set book=studio.exchange(book,o.take,o.give),rev=rev+1,last_write=null where id=o.receiver;
+       update studio.members set book=studio.swap_many(book,offered,requested),rev=rev+1,last_write=null where id=o.sender;
+       update studio.members set book=studio.swap_many(book,requested,offered),rev=rev+1,last_write=null where id=o.receiver;
        update studio.offers set stage='completed' where id=o.id;
      end if;
    elsif action<>'confirm' or o.stage<>'completed' then raise exception 'Trade unavailable'; end if;
@@ -135,10 +188,13 @@ begin
  where me in (l.sender,l.receiver);
  select jsonb_agg(z.entry order by z.created desc) into trades from (
   select t.created,jsonb_build_object('id',t.id,'code',m.code,'outgoing',t.sender=me,'give',t.give,'take',t.take,
+    'giving',coalesce(t.giving,jsonb_build_array(t.give)),'receiving',coalesce(t.receiving,jsonb_build_array(t.take)),
     'stage',t.stage,'confirmed',case when t.sender=me then t.sent else t.received end) entry
   from studio.offers t join studio.members m on m.id in (t.sender,t.receiver) and m.id<>me
-  where me in (t.sender,t.receiver) order by (t.stage in ('accepted','proposed')) desc,t.created desc limit 200) z;
+  where me in (t.sender,t.receiver) and (args->'multi'='true'::jsonb or
+  (coalesce(jsonb_array_length(t.giving),1)=1 and coalesce(jsonb_array_length(t.receiving),1)=1)) order by (t.stage in ('accepted','proposed')) desc,t.created desc limit 200) z;
  return jsonb_build_object('rev',mine.rev,'book',mine.book,'code',mine.code,'shared',mine.shared,
+    'marks',coalesce((select jsonb_agg(to_jsonb(v)-'member' order by v.day) from studio.valuations v where v.member=me and v.day>=current_date-729),'[]'),
     'friends',coalesce(friend_list,'[]'),'trades',coalesce(trades,'[]'));
 end $$;
 revoke all on function public.studio_run(text,jsonb) from public,anon;

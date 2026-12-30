@@ -28,6 +28,13 @@ begin
   exception when others then if sqlerrm<>'Version conflict' then raise; end if; end;
  end loop;
  perform set_config('request.jwt.claim.sub',ids[1]::text,true);
+ res:=public.studio_run('mark','{"rev":1,"raw":111,"graded":222,"sealed":333,"missing":1}');
+ res:=public.studio_run('mark','{"rev":1,"raw":444,"graded":222,"sealed":333,"missing":0}');
+ if jsonb_array_length(res->'marks')<>1 or res#>>'{marks,0,raw}'<>'444' then raise exception 'Duplicate daily mark';end if;
+ begin
+  perform public.studio_run('mark','{"rev":0,"raw":1,"graded":2,"sealed":3,"missing":0}');
+  raise exception 'Accepted stale valuation';
+ exception when others then if sqlerrm<>'Refresh this library first' then raise;end if;end;
  perform public.studio_run('share','{"binders":["Main"]}');
  perform public.studio_run('request',jsonb_build_object('code',codes[2]));
  perform set_config('request.jwt.claim.sub',ids[2]::text,true);
@@ -36,6 +43,15 @@ begin
  res:=public.studio_run('approve',jsonb_build_object('code',codes[1]));
  if res#>>'{friends,0,cards,0,id}' is distinct from 'lot1' or (res#>'{friends,0,cards,0}') ? 'paid' then raise exception 'Visibility error'; end if;
  perform public.studio_run('share','{"binders":["Main"]}');
+ if res->'marks'<>'[]'::jsonb or (res->'friends')::text like '%"marks"%' then raise exception 'Valuation leak';end if;
+ begin
+  perform public.studio_run('propose',jsonb_build_object('code',codes[1],'giving',jsonb_build_array('lot2','lot2'),'receiving',jsonb_build_array('lot1'),'op',gen_random_uuid()));
+  raise exception 'Accepted two copies of the same lot';
+ exception when others then if sqlerrm<>'Duplicate selection' then raise;end if;end;
+ begin
+  perform public.studio_run('propose',jsonb_build_object('code',codes[1],'giving',jsonb_build_array('lot1'),'receiving',jsonb_build_array('lot2'),'op',gen_random_uuid()));
+  raise exception 'Accepted wrong owner';
+ exception when others then if sqlerrm<>'Card no longer shared' then raise;end if;end;
  args:=jsonb_build_object('code',codes[1],'give','lot2','take','lot1','op',op);
  res:=public.studio_run('propose',args);
  args:=jsonb_build_object('id',op);

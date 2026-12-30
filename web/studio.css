@@ -83,3 +83,35 @@
 .desk .sectionHead{flex-wrap:wrap}
 .historyControls select{width:100%}
 }
+
+.tradeSelection{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;margin:8px 0;width:100%;text-align:left;border-bottom:1px solid var(--orange)}
+.tradeSelection>span{color:var(--orange);font-size:12px}
+.tradeSelection .swapCard .photo{width:48px}
+.desk .swapCard span{min-width:0;overflow-wrap:anywhere}
+.desk .dealBar{position:sticky;bottom:0;background:var(--paper);z-index:3}
+@media(max-width:800px){.desk .dealBar{bottom:calc(58px + env(safe-area-inset-bottom))}}
+
+.portfolio .comparison{grid-template-columns:repeat(4,minmax(0,1fr))}
+.portfolio small{text-transform:capitalize}
+.portfolio p{color:var(--sub);font-size:13px;margin:10px 0}
+.portfolio .historyControls{margin:0 0 12px}
+.portfolio h2{margin:0}
+.portfolio .chart svg{height:clamp(154px,20vw,270px)}
+.allocation{display:flex;background:var(--line);height:10px;border-radius:8px;overflow:hidden;margin:24px 0 12px}
+.allocation i:first-child{background:var(--orange)}
+.allocation i:nth-child(2){background:var(--green)}
+.allocation i:last-child{background:#769df7}
+.portfolio .comparison button:not(:first-child) small:before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--orange);margin-right:5px}
+.portfolio .comparison button:nth-child(3) small:before{background:var(--green)}
+.portfolio .comparison button:nth-child(4) small:before{background:#769df7}
+.shopping a{display:inline-flex;margin:5px 8px 5px 0}
+.shopping a.primary{color:var(--paper)}
+@media(max-width:560px){.portfolio .comparison{grid-template-columns:1fr 1fr}}
+
+.chart .priceRange{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0 0;color:var(--ink);font-variant-numeric:tabular-nums}
+.chart .priceRange b{font-size:clamp(13px,1.65vw,20px);overflow-wrap:anywhere}
+.chart .priceRange small{display:block;margin-bottom:5px;color:var(--sub)}
+.chart .axis:first-child{align-items:center}
+.chart .axis:first-child b{font-size:18px}
+.chart .axis:first-child small{font-size:11px;letter-spacing:.02em}
+.bars button:focus-visible,.chart svg:focus-visible,.stockLine:focus-visible{outline:2px solid var(--orange);outline-offset:3px}

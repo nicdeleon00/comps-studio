@@ -315,9 +315,9 @@ export function Accounts({ cloud, local }: { cloud: Cloud; local: Book }) {
             {t.code} · {t.stage}
           </strong>
           <small>You give</small>
-          {row(t.outgoing ? t.give : t.take)}
+          {(t.outgoing ? t.giving??[t.give] : t.receiving??[t.take]).map(c=><div key={c.id}>{row(c)}</div>)}
           <small>You receive</small>
-          {row(t.outgoing ? t.take : t.give)}
+          {(t.outgoing ? t.receiving??[t.take] : t.giving??[t.give]).map(c=><div key={c.id}>{row(c)}</div>)}
           <div className="actions">
             {t.stage === 'proposed' && !t.outgoing && (
               <button

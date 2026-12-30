@@ -23,3 +23,8 @@ The member schema denies direct access. The authenticated function checks identi
 The client uses whole-library revision checks. Keep each write below 4 MB. A new empty account can copy local records with confirmation. When another device has changed the same library, export both versions and resolve the conflict before continuing. Clearing browser session storage can discard pending writes. A user's device may retain backups they have exported.
 
 The public price workflow never receives passwords, personal libraries or trade records. Restoring the website changes the UI release pointer while retaining market observations and private data.
+
+
+## Bundle and valuation release
+
+For databases installed before this release, apply upgrade-bundles.sql once. New installations already include it in studio.sql. The migration preserves single-card offers, hides multi-card offers from legacy clients and checks ownership and visibility again before transferring any copies. Snapshots are private. Clients send the current library revision and amounts in cents, and the database assigns the UTC date.
