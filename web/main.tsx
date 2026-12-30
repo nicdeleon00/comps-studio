@@ -527,7 +527,8 @@ function App() {
     <Context.Provider value={{ ...market, book, save, open, edit, panel, go, status, refresh, notice }}>
       <svg width="0" height="0" aria-hidden="true" style={{position:'absolute'}}>
         <filter id="packArt" colorInterpolationFilters="sRGB">
-          <feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  -7 -7 -7 1 20"/>
+          <feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  -7 -7 -7 1 20" result="cutout"/>
+          <feComposite in="cutout" in2="SourceAlpha" operator="in"/>
         </filter>
       </svg>
       <header>
