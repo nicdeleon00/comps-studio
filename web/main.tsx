@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom'
 import { useEffect, useMemo, useRef, useState, useDeferredValue } from 'react'
 import {
   Compass,
+  FlaskConical,
   Store,
   LibraryBig,
   Search,
@@ -30,6 +31,7 @@ import '@fontsource/ibm-plex-mono/latin-500.css'
 import './style.css'
 import './print.css'
 import './night.css'
+import { Lab } from './Lab.tsx'
 import { emptyBook, findProducts, money, parseBook, quote, inputMoney, normalize } from './model.ts'
 import type { Product, Category, Lot, Book } from './model.ts'
 import { load } from './feed.ts'
@@ -41,7 +43,7 @@ import { Detail } from './Detail.tsx'
 import { Collection, Watchlist, LotForm, download } from './Collection.tsx'
 import { readCollection, signature } from './import.ts'
 
-import { pages, studio } from './host.ts'
+import { pages } from './host.ts'
 const storage = pages ? 'comps.studio.pages.1' : 'comps.studio.1'
 const tabs = [
   ['discover', 'Discover', Compass],
@@ -50,6 +52,7 @@ const tabs = [
   ['watchlist', 'Watchlist', Star],
   ['trade', 'Trade', ArrowLeftRight],
   ['stock', 'Stock', Store],
+  ['lab', 'Lab', FlaskConical],
 ] as const
 const readRoute = () => location.hash.slice(1) || 'discover'
 type SearchMemory = { query: string; type: Category | 'all'; limit: number; scroll: number }
@@ -644,7 +647,9 @@ function App() {
             in Settings.
           </p>
         )}
-        {page === 'stock' ? (
+        {page === 'lab' ? (
+          <Lab path={p ? parent.current : route} />
+        ) : page === 'stock' ? (
           <Stock
             key={cloud.value?.session.user.id || 'guest'}
             token={cloud.value?.session.access_token}
@@ -677,13 +682,7 @@ function App() {
       {overlay && (
         <Dialog name={overlay} close={() => panel(null)}>
           {overlay === 'account' ? (
-            pages ? (
-              <section className="favControls">
-                <strong>Sign in on Comps Studio</strong>
-                <p>This public mirror keeps your collection in this browser. Open Studio for private collections, trading and store alerts.</p>
-                <a className="primary" href={studio + '/?join=1' + location.hash} rel="noreferrer">Continue to Studio</a>
-              </section>
-            ) : <Accounts cloud={cloud} local={local} />
+            <Accounts cloud={cloud} local={local} />
           ) : overlay === 'settings' ? (
             <>
               <button className="secondary" onClick={() => panel('account')}>

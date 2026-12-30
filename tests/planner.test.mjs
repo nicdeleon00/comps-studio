@@ -1,0 +1,30 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {grading,plan} from '../web/planner.ts'
+import {catalog,emptyBook} from '../web/model.ts'
+import {readFileSync} from 'node:fs'
+const feed = n=>JSON.parse(readFileSync('public/feed/'+n+'.json'))
+const set = [...catalog(feed('index'),feed('index-ja'),feed('sealed')).values()].filter(p=>p.setID==='23237')
+test('Known grading outcomes, percentage limits and break-even',()=>{
+  const a=grading(10000,11000,41000,20,8000,10,3000,10)
+  assert.equal(a.gain,3030)
+  assert.equal(a.nine,-2100)
+  assert.equal(a.ten,24900)
+  assert.equal(grading(10000,11000,41000,a.threshold,8000,10,3000,10).gain,0)
+  assert.equal(grading(100,100,200,99,0,2,0,1),undefined)
+})
+test('Singles exclude owned copies, unopened boxes do not count as owned singles',()=>{
+  const book=emptyBook()
+  const a=plan(set,book,'23237',true)
+  const b=plan(set,{...book,lots:[{product:517045,count:4},{product:502000,count:1}]},'23237',true)
+  assert.equal(a.need.length,b.need.length+1)
+  assert(b.singles<a.singles)
+  assert.equal(a.options.find(o=>o.packs===16).price,11999)
+  assert.equal(plan(set,book,'23237',true,{price:1,packs:1}).best.name,'Your offer')
+  assert.equal(plan(set,book,'no-odds',true).options.length,0)
+  const c=plan(set,{...book,lots:set.map(({id})=>({product:id,count:1}))},'23237',false)
+  assert.equal(c.best.total,0)
+  assert(c.options.every(o=>o.newCards===0))
+  const single=plan(set,book,'23237',false,{price:500,packs:1}).options.find(o=>o.id===0)
+  assert(a.options.find(o=>o.packs===9).newCards < 9*single.newCards)
+})

@@ -5,7 +5,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1050 } })
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
-  const origin = 'https://comps-studio.keenwave262144.chatgpt.site'
+  const origin = 'https://nicdeleon00.github.io/comps-studio'
   const feed = async (path, release = '') => {
     const response = await page.request.get(origin + '/feed/' + path + '.json?release=' + release)
     assert.equal(response.status(), 200, path)
@@ -44,9 +44,9 @@ try {
   const stock = await feed('stock')
   assert(stock.stores.some((s) => s.zip === '76134'))
   assert(stock.stores.every((s) => s.items.every((i) => !i.state?.samples)))
-  await page.context().grantPermissions(['geolocation'], { origin })
+  await page.context().grantPermissions(['geolocation'], { origin: new URL(origin).origin })
   await page.context().setGeolocation({ latitude: 32.635971, longitude: -97.334516 })
-  await page.locator('.nearby').click()
+  await page.locator('a.nearby[href="#stock"]').click()
   await page.getByText('Near me', { exact: true }).click()
   await page.getByText('Reset to 76134', { exact: true }).waitFor()
   assert.match(await page.locator('.shops article h3').first().innerText(), /Sycamore/)
@@ -56,7 +56,7 @@ try {
   await page.getByLabel('Product', { exact: true }).selectOption({ index: 1 })
   await page.getByRole('button', { name: '← Local stock' }).click()
   const area = async (miles) =>
-    (await page.request.get(origin + '/stock/area?zip=75001&miles=' + miles)).json()
+    (await page.request.get('https://fnjndkycbkfbzosqqswa.supabase.co/functions/v1/inventory/stock/area?zip=75001&miles=' + miles)).json()
   const small = await area(10),
     large = await area(25)
   assert(small.stores.length && large.stores.length > small.stores.length)

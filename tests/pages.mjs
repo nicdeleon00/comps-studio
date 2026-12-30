@@ -26,7 +26,7 @@ try {
   await page.goto(root+'#stock',{waitUntil:'domcontentloaded'})
   await page.locator('.storeLink').first().click()
   await page.locator('.stockLine').waitFor()
-  await page.route('https://*.chatgpt.site/**',r=>r.abort())
+  await page.route('https://fnjndkycbkfbzosqqswa.supabase.co/functions/v1/inventory/**',r=>r.abort())
   const counts=page.waitForResponse(r=>r.url().includes('/studio_dg_counts?') && r.ok())
   await page.goto(root+'#stock')
   await page.reload({waitUntil:'domcontentloaded'})
@@ -35,7 +35,7 @@ try {
   await counts
   await page.getByText(/Backup feed/).first().waitFor()
   await page.locator('.accountAccess').click()
-  await page.getByText('Continue to Studio').waitFor()
-  assert.equal(await page.locator('input[type=password]').count(),0)
-  console.log('Stock, backup store charts and account handoff passed')
+  await page.getByLabel('Email',{exact:true}).waitFor()
+  assert.equal(await page.locator('input[type=password]').count(),1)
+  console.log('Stock, backup store charts and native sign-in form passed')
 } finally {await browser.close()}

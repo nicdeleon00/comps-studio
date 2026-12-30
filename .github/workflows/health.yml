@@ -14,7 +14,7 @@ jobs:
         run: |
           node --input-type=module <<'JS'
           import assert from 'node:assert/strict'
-          const base='https://comps-studio.keenwave262144.chatgpt.site/'
+          const base='https://nicdeleon00.github.io/comps-studio/'
           const get=async path=>{
             const r=await fetch(base+path,{signal:AbortSignal.timeout(30000)})
             assert.equal(r.status,200,path)
@@ -62,7 +62,7 @@ jobs:
           assert.match(await (await read('')).text(),/Comps/)
           const snapshot=await (await read('feed/stock.json')).json()
           assert(snapshot.stores.length>=7 && Date.now()-snapshot.at<40*3600000,'No recent backup')
-          const live=await fetch('https://comps-studio.keenwave262144.chatgpt.site/feed/stock.json',{signal:AbortSignal.timeout(20000)})
+          const live=await fetch('https://fnjndkycbkfbzosqqswa.supabase.co/functions/v1/inventory/feed/stock.json',{signal:AbortSignal.timeout(20000)})
           assert(live.ok)
           const inventory=await live.json()
           const fresh=inventory.stores.flatMap(s=>s.items).filter(i=>Date.now()-i.state?.at<3*3600000)

@@ -66,6 +66,9 @@ export function Detail({ p, initial }: { p: Product; initial?: string }) {
         </span>
         <h1>{p.name}</h1>
         <Meta p={p} />
+        <button className="link" onClick={()=>go(p.type==='sealed'?'lab/set/'+p.setID:'lab/grade/'+p.id+'/'+encodeURIComponent(variant[0]))}>
+          {p.type==='sealed'?'Compare pack value →':'Grade or keep raw? →'}
+        </button>
         {p.variants.length > 1 && (
           <select aria-label="Printing" value={v} onChange={(e) => setV(e.target.value)}>
             {p.variants.map((x) => (

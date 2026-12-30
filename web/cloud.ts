@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import type { Book, Lot } from './model.ts'
 import { parseBook } from './model.ts'
 
-import { pages } from './host.ts'
+import { inventory } from './host.ts'
 const base = 'https://fnjndkycbkfbzosqqswa.supabase.co'
 const apikey = 'sb_publishable_hs7vVGS4xuL8N2teLuioGA_CH_5Teyp'
-const cacheKey = 'studio.session.1'
+const cacheKey = 'comps.studio.session.2'
 type Session = {
   access_token: string
   refresh_token: string
@@ -51,7 +51,6 @@ async function rpc(session: Session, action: string, args: object = {}): Promise
   return data
 }
 function restore(): State | undefined {
-  if (pages) return
   try {
     const raw = sessionStorage.getItem(cacheKey)
     if (raw) {
@@ -172,7 +171,7 @@ export function useCloud() {
           const registration = await navigator.serviceWorker?.getRegistration()
           const sub = await registration?.pushManager.getSubscription()
           await sub?.unsubscribe()
-          await fetch('/stock/favorites', {
+          await fetch(inventory + '/stock/favorites', {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',

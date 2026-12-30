@@ -49,7 +49,7 @@ async function snapshot(
   return { files, info, offline: false }
 }
 export async function load(live: boolean, preview?: (market: ReturnType<typeof assemble>) => void) {
-  const online = pages || live || location.hostname.endsWith('.chatgpt.site')
+  const online = pages || live
   const url = online ? remote : './feed/'
   let result: Awaited<ReturnType<typeof snapshot>>
   try {

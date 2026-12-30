@@ -1,4 +1,4 @@
-import { pages, studio } from './host.ts'
+import { pages, studio, inventory } from './host.ts'
 import { useEffect, useState } from 'react'
 import { LocateFixed, ChartNoAxesCombined, Star, Bell } from 'lucide-react'
 import { Segments, useApp } from './ui.tsx'
@@ -143,7 +143,7 @@ type Area = {
   stores: Store[]
 }
 type ShopResult = { backup?: boolean; shop: Store; events: EventRow[] }
-const origin = pages || ['localhost', '127.0.0.1', ''].includes(location.hostname) ? studio : ''
+const origin = inventory
 // The public core feed is read-only. Never infer a new restock from a single recovery sample.
 async function backupCounts(data: Data | ShopResult, signal: AbortSignal) {
   data.backup = true
@@ -419,7 +419,7 @@ function useFavorites(token?: string) {
     setWorking(true)
     say('')
     try {
-      const response = await fetch('/stock/favorites', {
+      const response = await fetch(inventory + '/stock/favorites', {
         method: 'POST',
         redirect: 'error',
         headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
@@ -446,8 +446,8 @@ function useFavorites(token?: string) {
     void change()
     if (supported) {
       void Promise.all([
-        navigator.serviceWorker.register('/stock-worker.js'),
-        fetch('/stock/key').then((r) => r.json()),
+        navigator.serviceWorker.register('./stock-worker.js'),
+        fetch(inventory + '/stock/key').then((r) => r.json()),
       ])
         .then(([, v]) => setKey(v.key))
         .catch(() => say('Alerts unavailable on this browser.'))

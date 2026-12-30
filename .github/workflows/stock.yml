@@ -1,62 +1,22 @@
-name: Fort Worth inventory
+name: Inventory monitor
 on:
   schedule:
-    # Retry opportunities when GitHub delays or drops a scheduled start.
-    - cron: '11,26,41,56 * * * *'
+    - cron: '18,48 * * * *'
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['hosting/index.js','tools/stock.mjs','tools/notify.mjs','.github/workflows/stock.yml']
 permissions:
   contents: read
-concurrency:
-  group: fort-worth-stock
-  cancel-in-progress: false
 jobs:
-  observe:
-    if: github.ref == 'refs/heads/main' && github.repository == 'nicdeleon00/comps-studio'
+  check:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 4
     steps:
-      - name: Check whether an hourly sample is due
-        id: due
-        env:
-          APPLE_READY: ${{ secrets.APNS_KEY_ID != '' }}
-          TRIGGER: ${{ github.event_name }}
+      - name: Verify inventory and store histories
         run: |
           node --input-type=module <<'JS'
-          import {appendFileSync} from 'node:fs'
-          let due=true
-          if(process.env.TRIGGER!=='workflow_dispatch'){
-            const r=await fetch('https://comps-studio.keenwave262144.chatgpt.site/feed/stock.json',{signal:AbortSignal.timeout(15000)})
-            if(r.ok){
-              const {at}=await r.json()
-              due=!at||Date.now()-at>=90*60000
-            }
-          }
-          appendFileSync(process.env.GITHUB_OUTPUT,'poll='+due+'\nalerts='+process.env.APPLE_READY+'\n')
+          import assert from 'node:assert/strict'
+          const base='https://fnjndkycbkfbzosqqswa.supabase.co/functions/v1/inventory'
+          const data=await (await fetch(base+'/feed/stock.json')).json()
+          assert(data.stores.length>=7 && Date.now()-data.at<90*60000,'Inventory delayed')
+          const {shop}=await (await fetch(base+'/stock/store?id=4483')).json()
+          assert(shop.items.some(i=>i.history.length>1),'Missing samples')
           JS
-      - uses: actions/checkout@v6
-        if: steps.due.outputs.poll == 'true' || steps.due.outputs.alerts == 'true'
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v6
-        if: steps.due.outputs.poll == 'true' || steps.due.outputs.alerts == 'true'
-        with:
-          node-version: 24
-      - run: node --test tests/stock.test.mjs
-        if: steps.due.outputs.poll == 'true' || steps.due.outputs.alerts == 'true'
-      - run: node tools/stock.mjs --publish
-        if: steps.due.outputs.poll == 'true'
-        env:
-          STUDIO_PUBLISH_KEY: ${{ secrets.STUDIO_PUBLISH_KEY }}
-          APNS_KEY_ID: ${{ secrets.APNS_KEY_ID }}
-          APNS_TEAM_ID: ${{ secrets.APNS_TEAM_ID }}
-          APNS_KEY: ${{ secrets.APNS_KEY }}
-      - run: node tools/stock.mjs --alerts
-        if: steps.due.outputs.poll != 'true' && steps.due.outputs.alerts == 'true'
-        env:
-          STUDIO_PUBLISH_KEY: ${{ secrets.STUDIO_PUBLISH_KEY }}
-          APNS_KEY_ID: ${{ secrets.APNS_KEY_ID }}
-          APNS_TEAM_ID: ${{ secrets.APNS_TEAM_ID }}
-          APNS_KEY: ${{ secrets.APNS_KEY }}

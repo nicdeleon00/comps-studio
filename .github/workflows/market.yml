@@ -17,8 +17,6 @@ concurrency:
 jobs:
   publish:
     if: github.ref == 'refs/heads/main' && github.repository == 'nicdeleon00/comps-studio'
-    outputs:
-      primary: ${{ steps.studio.outcome }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -38,28 +36,14 @@ jobs:
           node node_modules/playwright-core/cli.js install --with-deps chromium
           node tests/browser.mjs
           node tests/social.mjs
-      - name: Refresh, validate, stage and publish market
-        id: studio
-        continue-on-error: true
-        env:
-          STUDIO_PUBLISH_KEY: ${{ secrets.STUDIO_PUBLISH_KEY }}
+          node tests/lab.mjs
+      - name: Refresh market and validate against the previous GitHub release
         run: node --max-old-space-size=4800 tools/publish.mjs
-      - name: Refresh independently from GitHub if Studio is unavailable
-        if: steps.studio.outcome == 'failure'
-        run: |
-          if [ ! -f .pages-market.gz ]; then
-            node --max-old-space-size=4800 tools/publish.mjs --pages-only
-          fi
       - run: node tools/pages.mjs
       - uses: actions/upload-pages-artifact@v4
         with:
           path: dist
           retention-days: 1
-      - name: Report last successful publication
-        if: always()
-        run: |
-          echo "### Latest public feed" >> "$GITHUB_STEP_SUMMARY"
-          curl --max-time 20 -fsS https://comps-studio.keenwave262144.chatgpt.site/feed/status.json | jq . >> "$GITHUB_STEP_SUMMARY" || true
 
   pages:
     needs: publish
@@ -73,6 +57,3 @@ jobs:
     steps:
       - uses: actions/deploy-pages@v4
         id: publish
-      - name: Flag failure of the primary site even if GitHub is healthy
-        if: needs.publish.outputs.primary != 'success'
-        run: exit 1

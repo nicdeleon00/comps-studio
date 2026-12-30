@@ -200,6 +200,8 @@ export function Discover() {
         <Spotlight />
         <Movers />
       </div>
+      <div className="researchLinks">
+      <a className="nearby" href="#lab/packs"><span>Collector lab <small>Open · Grade · Complete</small></span><span>Compare <ArrowUpRight size={16}/></span></a>
       <a className="nearby" href="#stock">
         <span>
           Dollar General <small>76134 · Fort Worth</small>
@@ -208,6 +210,7 @@ export function Discover() {
           Local stock <ArrowUpRight size={16} />
         </span>
       </a>
+      </div>
       <section className="chase block">
         <div className="sectionHead">
           <h2>Chase cards</h2>
@@ -316,6 +319,7 @@ export function Sets({ id }: { id?: string }) {
           {cards.length - missing.length} of {cards.length} cards owned · {money(cost)} for priced missing
           cards, one of each
         </p>
+        <button className="link planLink" onClick={()=>go('lab/set/'+list[0].setID)}>Plan the cheapest way to finish <ArrowUpRight size={16}/></button>
         <Segments
           items={[
             ['all', 'All cards'],

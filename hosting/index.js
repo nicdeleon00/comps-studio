@@ -502,7 +502,7 @@ async function shopHistory(bucket, url) {
   const zip = url.searchParams.get('zip') || ''
   if (!Number.isSafeInteger(id) || id <= 0) return error(400, 'Invalid store')
   let latest = await getJSON(bucket, 'shops/' + id)
-  const match = latest?.shop || nearbyStores(zip, 25, zipPlaces, storeGrid)?.stores.find((s) => s.id === id)
+  const match = latest?.shop || (/^\d{5}$/.test(zip) && nearbyStores(zip, 25, zipPlaces, storeGrid)?.stores.find((s) => s.id === id))
   if (!match) return error(404, 'Search this ZIP again.')
   if (!latest || Date.now() - latest.at > hour) latest = await readShop(bucket, match, base, latest)
   if (!latest) return error(503, 'Inventory not available yet. Try again shortly.')
@@ -522,11 +522,12 @@ async function tickShops(bucket) {
     return json({ busy: true })
   const people = await profiles(bucket)
   const saved = new Set(people.flatMap((p) => Object.keys(p.saved)))
+  const list = await bucket.list({ prefix: 'tracked/', limit: 500 })
+  if (!saved.size && !list.objects.some(s=>now-s.uploaded.getTime()<7*24*hour)) return json({ checked: 0 })
   const base = await getJSON(bucket, 'stock.json')
   for (const s of base.stores) {
     if (saved.delete(String(s.id))) await notifyFavorites(bucket, people, s, now)
   }
-  const list = await bucket.list({ prefix: 'tracked/', limit: 500 })
   const recent = list.objects
     .filter((s) => now - s.uploaded.getTime() < 7 * 24 * hour)
     .map((o) => o.key.slice(8))
@@ -584,7 +585,7 @@ async function vapidKeys(bucket) {
   const next = {
     publicKey: b64url(await crypto.subtle.exportKey('raw', pair.publicKey)),
     privateKey: jwk.d,
-    subject: 'https://comps-studio.keenwave262144.chatgpt.site/',
+    subject: 'https://nicdeleon00.github.io/comps-studio/',
   }
   const created = await bucket.put('private/push-v1', JSON.stringify(next), {
     onlyIf: { etagDoesNotMatch: '*' },
