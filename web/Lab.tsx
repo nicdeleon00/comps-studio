@@ -36,7 +36,7 @@ function PackList({retail,set}:{retail:boolean;set:(v:boolean)=>void}){
   const {sets,book,go}=useApp()
   const [sort,order]=useEntry('sort','return')
   const list=useMemo(()=>Object.keys(rates).flatMap(sid=>{
-    if(japanese.has(sid)||retail&&printStatus(sid))return []
+    if(retail&&printStatus(sid))return []
     const model=plan(sets.get(sid)||[],book,sid,retail)
     const offer=model.options[0]
     if(!offer)return []
@@ -107,7 +107,7 @@ function SetPlanner({sid,retail,set}:{sid:string;retail:boolean;set:(v:boolean)=
       {!basic.has(sid)&&partial(sid)&&<p>Partial estimate using only the pull tiers listed below. Other hits may reduce the singles budget.</p>}
       {vintage.has(sid)&&<p>Rare slot only, using the approximate one-in-three foil rate from Wizards. Loose vintage packs may have been weighed. First-edition listings are excluded.</p>}
       {sid==='23599'&&<p>Japanese 151 only · Special Art Rare estimated at one per six boxes of 20 packs. Other slots are excluded.</p>}
-      {japanese.has(sid)&&<p>Standard Japanese box estimate of three Art Rares in 30 packs. Sealed box pulls are correlated. Enter your own price below.</p>}
+      {japanese.has(sid)&&<p>Standard Japanese box estimate of three Art Rares in 30 packs. Box pulls are correlated. Compare market prices or enter your own offer below.</p>}
       <p>{!need.length?'Every catalog entry is represented.':!model.options.length?rates[sid]?'Enter a local pack or box price below to compare it with singles.':'Only singles are priced here. Set-specific pull odds are unverified.':best.qty?best.newCards.toFixed(1)+' expected new cards. Allow '+money(best.remaining)+' for remaining singles.':'Opening sealed products costs more on average than the missing cards they replace.'}</p>
       {model.unpriced>0&&<p>{model.unpriced} missing cards have no quote and are excluded from totals.</p>}
       {!!need.length&&<ShoppingList need={need}/>}
@@ -202,7 +202,7 @@ function SetPicker(){
     <p>Pinned sets come first, then your most complete sets.</p>
     <input aria-label="Find a set" className="labSearch" type="search" placeholder="Set name or code" value={q} onChange={e=>search(e.target.value)}/>
     {matches.slice(0,limit).map(m=><button className="labSingle" key={m.id} onClick={()=>go('lab/set/'+m.id)}>
-      <Photo p={m.art}/><span><strong>{m.pinned?'★ ':''}{m.set}</strong><small>{m.type==='en'?'EN':'JP'} · {m.code} · {m.id==='23599'?'Enter pack price · SAR only':japanese.has(m.id)?'Enter pack price · AR only':basic.has(m.id)?'Common & uncommon estimates':m.supported?'Packs + singles':'Singles'} {printStatus(m.id)}</small></span>
+      <Photo p={m.art}/><span><strong>{m.pinned?'★ ':''}{m.set}</strong><small>{m.type==='en'?'EN':'JP'} · {m.code} · {m.id==='23599'?'Packs · SAR only':japanese.has(m.id)?'Packs · AR only':basic.has(m.id)?'Common & uncommon estimates':m.supported?'Packs + singles':'Singles'} {printStatus(m.id)}</small></span>
       <span>{m.count}/{m.total}</span>
     </button>)}
     {!matches.length&&<p>No matching sets.</p>}

@@ -118,7 +118,7 @@ export async function update(state, board, release, now = Date.now()) {
         set,
         sid,
         cards: tables.get(sid) || [],
-        sealed: cat === 3 ? boxes.items.filter((p) => p[3] === sid) : [],
+        sealed: boxes.items.filter((p) => p[3] === sid),
       })
     }
   }

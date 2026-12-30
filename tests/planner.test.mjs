@@ -62,3 +62,18 @@ test('Digital codes in the live sealed feed never qualify as boxes or packs',()=
     assert.equal(plan([{...fake,name}],emptyBook(),'24326',false).options.length,0)
   }
 })
+
+test('All modeled sets have resale products, with language-specific pack sizes in both clients',()=>{
+  const all=[...catalog(feed('index'),feed('index-ja'),feed('sealed')).values()]
+  const guide=feed('guide')
+  for(const sid of Object.keys(guide.slots)){
+    const model=plan(all.filter(p=>p.setID===sid),emptyBook(),sid,false)
+    assert(model.options.length && model.rows.length,sid)
+    for(const o of model.options)assert.equal((guide.packs[o.id]??guide.extraPacks[o.id])?.packs,o.packs,o.name)
+  }
+  for(const [id,code,n] of [[565243,'SV2a',20],[565242,'SV2a',1],[565240,'SV2D',30]]){
+    const p=all.find(p=>p.id===id)
+    assert.equal(p.code,code)
+    assert.equal(format(p).packs,n)
+  }
+})

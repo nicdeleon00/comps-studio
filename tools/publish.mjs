@@ -15,6 +15,15 @@ if (backup) {
   })
   if (!prior.ok) throw Error('No verified GitHub baseline')
   state = JSON.parse(gunzipSync(Buffer.from(await prior.arrayBuffer())))
+  // Add verified Japanese pack and box IDs once. The normal set refresh
+  // updates their quotes and histories without replacing last good prices.
+  const seen = new Set([...state.en.cards,...state.ja.cards,...state.boxes.items].map(p=>p[0]))
+  for(const p of (await fromSeed('sealed')).items){
+    if(state.ja.sets[p[3]] && !seen.has(p[0])){
+      state.boxes.items.push(p)
+      seen.add(p[0])
+    }
+  }
   active.release = state.release
   if (!active.release || !state.history) throw Error('Invalid GitHub baseline')
 } else {

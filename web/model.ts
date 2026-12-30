@@ -119,7 +119,7 @@ export function catalog(en: IndexFile, ja: IndexFile, boxes: BoxFile) {
     for (const [id, name, sid, n, total, r, vs] of idx.cards)
       insert(id, idx === ja ? 'ja' : 'en', name, sid, [n, total].filter(Boolean).join('/'), r || '', vs, idx)
   for (const [id, name, kind, sid, price] of boxes.items)
-    insert(id, 'sealed', name, sid, '', kind, [['sealed', price, null, null, null]], en)
+    insert(id, 'sealed', name, sid, '', kind, [['sealed', price, null, null, null]], ja.sets[sid] ? ja : en)
   return map
 }
 export function findProducts(products: Product[], query: string, filter: Category | 'all', max = 60) {

@@ -221,13 +221,15 @@ struct Catalog {
         let english = try object(files[0])
         guard let timestamp = english["updatedAt"] as? NSNumber else { throw CocoaError(.fileReadCorruptFile) }
         catalog.timestamp = Date(timeIntervalSince1970: timestamp.doubleValue / 1000)
-        for (type,data) in [(Channel.en,english),(.ja,try object(files[1])),(.sealed,try object(files[2]))] {
+        let japanese = try object(files[1])
+        let japaneseSets = japanese["sets"] as? [String:[Any]] ?? [:]
+        for (type,data) in [(Channel.en,english),(.ja,japanese),(.sealed,try object(files[2]))] {
             let isBox = type == .sealed
             guard let sets = (isBox ? english : data)["sets"] as? [String:[Any]],
                   let rows = data[isBox ? "items" : "cards"] as? [[Any]], !rows.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
             for row in rows {
                 guard row.count >= 7, let id = row[0] as? Int, let name = row[1] as? String, let sid = row[isBox ? 3 : 2] as? String else { continue }
-                let meta = sets[sid] ?? []
+                let meta = sets[sid] ?? japaneseSets[sid] ?? []
                 let group = meta.first as? String ?? "Other"
                 let code = meta.dropFirst().first as? String ?? ""
                 let number = isBox ? "" : [row[3],row[4]].compactMap { $0 as? String }.filter { !$0.isEmpty }.joined(separator: "/")

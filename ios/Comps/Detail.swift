@@ -447,6 +447,9 @@ func verifyPlanner(_ catalog:Catalog,book:Book) {
     precondition(mark.value(0)==700 && mark.value(2)==200)
     precondition(PackMath(catalog,book,"24326",false).options.allSatisfy{!$0.item.name.hasPrefix("Code Card")})
     precondition(!PackMath(catalog,book,"2848",false).options.isEmpty)
+    let jp=PackMath(catalog,book,"23599",false)
+    precondition(jp.options.contains{$0.n==20 && $0.item.code=="SV2a"})
+    precondition(PackMath(catalog,book,"23608",false).options.contains{$0.n==30})
     let result=PackMath(catalog,book,"23237",false)
     precondition(result.options.contains{$0.n==16} && result.options.contains{$0.n==9})
     precondition(catalog.guide.grades.count>=167 && catalog.guide.printStatus("604")=="Out of print")
@@ -522,7 +525,7 @@ struct BuyingGuide:View {
                     Text("Return").tag(0);Text("Pack value").tag(1);Text("Pack cost").tag(2)
                 }.pickerStyle(.segmented)
                 let picks=bestOffers
-                Section("Best modeled return per set") {
+                Section(rank==1 ? "Highest pull value per pack" : rank==2 ? "Lowest cost per pack" : "Best modeled return per set") {
                     ForEach(picks) { pick in
                         NavigationLink { SetPlan(setID:pick.item.setID,retail:retail) } label:{
                             HStack {Art(item:pick.item).frame(width:48,height:60)
@@ -553,7 +556,8 @@ struct SetPlan:View {
     @EnvironmentObject private var store:Store
     var body:some View {
         let guide=store.catalog.guide
-        let model=PackMath(store.catalog,store.book,setID,retail && guide.rates[setID] != nil,amount(custom),customCount)
+        let hasRetail=store.catalog.sets[setID,default:[]].contains{(guide.packs[String($0)]?.retail ?? 0)>0}
+        let model=PackMath(store.catalog,store.book,setID,retail && hasRetail,amount(custom),customCount)
         List {
             Section("Your collection · \(model.remaining.count) missing"){
                 if let card=model.remaining.max(by:{($0.price ?? 0)<($1.price ?? 0)}){
@@ -570,7 +574,7 @@ struct SetPlan:View {
                 if let status=guide.printStatus(setID) {
                     Text(status).bold()
                     Text("Estimates use resale prices.").font(.footnote)
-                    if guide.rates[setID] != nil { DisclosureGroup("Historical prices"){
+                    if hasRetail { DisclosureGroup("Historical prices"){
                         ForEach(model.options){o in
                             if let f=guide.packs[String(o.id)],f.retail>0 {
                                 LabeledContent(o.item.name,value:usd(f.retail))
@@ -578,7 +582,7 @@ struct SetPlan:View {
                         }
                     }
                     }
-                } else if guide.rates[setID] != nil {Toggle("Use reference MSRP",isOn:$retail)}
+                } else if hasRetail {Toggle("Use reference MSRP",isOn:$retail)}
                 if guide.slots?[setID] != nil {
                 TextField("Your offer ($)",text:$custom).keyboardType(.decimalPad)
                 Stepper("Packs in offer · "+String(customCount),value:$customCount,in:1...144)
@@ -599,11 +603,13 @@ struct SetPlan:View {
                 }
                 if weights["Holo Rare"] != nil {Link("Wizards foil estimates",destination:URL(string:"https://www.elitefourum.com/t/wotc-chat-logs-from-feb-2000-to-nov-2000-q-a-w-employees/16872/1")!)}
                 if setID=="23599" {Link("Japanese 151 estimates",destination:URL(string:"https://www.kaikancards.com/en/pages/japanse-versie/sv2a")!)}
+                if weights["Art Rare"] == nil && setID != "23599" {
                 Link("English estimates · Pullnomics",destination:URL(string:"https://pullnomics.com/guides/pokemon-tcg-pull-rates-by-set")!)
                 Link("Pack structure · Bulbapedia",destination:URL(string:"https://bulbapedia.bulbagarden.net/wiki/Pull_ratio")!)
+                }
                 if weights["Art Rare"] != nil {Link("Japanese box estimates · Woopr",destination:URL(string:"https://wooprtcg.com.au/guides/japanese-pokemon-pull-rates-box-guarantees")!)}
                 Text("Compares up to 144 packs across mixed formats plus missing singles. Assumes equal odds within each listed rarity and independent packs. Excludes reverse slots, bonuses, duplicate resale and fees. \(model.excluded) cards outside modeled rarities. MSRP is a reference, not availability.").font(.footnote)
-                Link("Pull rates · TCG Rate",destination:URL(string:"https://tcgrate.com/pokemon/pull-rates/")!)
+                if weights["Art Rare"] == nil && setID != "23599" {Link("Pull rates · TCG Rate",destination:URL(string:"https://tcgrate.com/pokemon/pull-rates/")!)}
             }
             }
             Section("Missing singles"){

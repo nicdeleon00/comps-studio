@@ -28,6 +28,11 @@ export function format(p:Product){
   const name=p.name
   if(/case|display|center|set of|costco/i.test(name))return
   const special=['2754','17688'].includes(p.setID)
+  if(japanese.has(p.setID)||p.setID==='23599'){
+    const count=name.endsWith(' Booster Box')?(p.setID==='23599'?20:30):name.endsWith(' Booster Pack')?1:0
+    return count?{packs:count,retail:0}:undefined
+  }
+  if(p.id===138130&&p.setID==='604')return {packs:1,retail:0}
   if(basic.has(p.setID)&&!/ Booster (Box|Pack)$/.test(name))return
   if(vintage.has(p.setID)&&name.endsWith('Booster Pack [Unlimited Edition]'))return {packs:1,retail:0}
   const count=/ Half Booster Box$/.test(name)?18:/ Booster Pack$/.test(name)?1:/ Booster Box$/.test(name)?36:/ Booster Bundle$/.test(name)?6:/ 3[- ]Pack Blister/.test(name)?3:/ 2[- ]Pack Blister/.test(name)?2:/ Elite Trainer Box( \[.*\])?$/.test(name)&&p.setID!=='24722'?special?10:older[p.setID]?8:9:0
