@@ -1,3 +1,4 @@
+import BackgroundTasks
 import SwiftUI
 import Charts
 import CoreLocation
@@ -308,7 +309,7 @@ private struct Inventory: Decodable {
             return s.pending==nil ? "Reported" : "Checking rise"
         }
     }
-    struct Signal:Decodable {let at:Double}
+    struct Signal:Decodable {let at:Double;let from:Int?}
     struct Reading:Decodable {
         let at:Double
         let count,floor:Int
@@ -319,6 +320,15 @@ private struct Inventory: Decodable {
 final class StockDelegate:NSObject,UIApplicationDelegate,UNUserNotificationCenterDelegate {
     func application(_ application:UIApplication,didFinishLaunchingWithOptions options:[UIApplication.LaunchOptionsKey:Any]?=nil)->Bool {
         UNUserNotificationCenter.current().delegate=self
+        BGTaskScheduler.shared.register(forTaskWithIdentifier:StockAlerts.taskID,using:.main) { job in
+            let work=Task { @MainActor in
+                let alerts=StockAlerts.shared
+                alerts.schedule()
+                let ok=await alerts.check(background:true)
+                job.setTaskCompleted(success:ok && !Task.isCancelled)
+            }
+            job.expirationHandler={work.cancel()}
+        }
         return true
     }
     func application(_ application:UIApplication,didRegisterForRemoteNotificationsWithDeviceToken token:Data) {
@@ -329,7 +339,9 @@ final class StockDelegate:NSObject,UIApplicationDelegate,UNUserNotificationCente
     }
     func userNotificationCenter(_ center:UNUserNotificationCenter,willPresent notification:UNNotification) async -> UNNotificationPresentationOptions { [.banner,.sound] }
     func userNotificationCenter(_ center:UNUserNotificationCenter,didReceive response:UNNotificationResponse) async {
-        await MainActor.run { StockAlerts.shared.show() }
+        let id=response.notification.request.content.userInfo["store"] as? Int
+        let account=response.notification.request.content.userInfo["account"] as? String
+        await MainActor.run { StockAlerts.shared.show(id,account:account) }
     }
 }
 
@@ -342,10 +354,161 @@ final class StockDelegate:NSObject,UIApplicationDelegate,UNUserNotificationCente
     private weak var store:Store?
     private var owner=""
     private let defaults=UserDefaults.standard
-    func show(){store?.route=0;open=true}
+    static let taskID="com.comps.studio.restock"
+    @Published var destination:Int?
+    @Published var local=false
+    @Published var checked:Date?
+    private var checking=false
+    private var schedulingIssue=false
+    private var localID:String {defaults.string(forKey:"dg.local") ?? ""}
+    private var ids:[Int] {defaults.array(forKey:"dg.stores") as? [Int] ?? []}
+    func show(_ id:Int?=nil,account:String?=nil){
+        if let account, account != localID {return}
+        store?.route=0
+        destination=id
+        open=true
+    }
+    func schedule(){
+        guard !localID.isEmpty else{return}
+        // Leave earliestBeginDate unset. Submit only on opt-in and when the previous task runs.
+        do {try BGTaskScheduler.shared.submit(BGAppRefreshTaskRequest(identifier:Self.taskID));schedulingIssue=false}
+        catch {schedulingIssue=true;message="Background checks unavailable. Check Background App Refresh in Settings."}
+    }
+    private func stopLocal(){
+        let prior=localID
+        BGTaskScheduler.shared.cancel(taskRequestWithIdentifier:Self.taskID)
+        for id in ids {defaults.removeObject(forKey:"dg.since.\(id)")}
+        for key in ["dg.local","dg.stores","dg.checked"] {defaults.removeObject(forKey:key)}
+        local=false;checked=nil;message=""
+        if !prior.isEmpty {UNUserNotificationCenter.current().removeAllDeliveredNotifications()}
+    }
+    func updateStores(_ shops:[Int],account:String){
+        guard account==localID else{return}
+        let before=Set(ids),after=Set(shops)
+        for id in before.subtracting(after){defaults.removeObject(forKey:"dg.since.\(id)")}
+        for id in after.subtracting(before){defaults.set(Date().timeIntervalSince1970*1000,forKey:"dg.since.\(id)")}
+        defaults.set(shops,forKey:"dg.stores")
+        local=true
+    }
+    func toggleLocal(_ shops:[Int],app:Store) async {
+        if local {stopLocal();return}
+        guard let account=app.member?.user.id,!shops.isEmpty else{return}
+        do {
+            let accepted=try await UNUserNotificationCenter.current().requestAuthorization(options:[.alert,.sound])
+            guard app.member?.user.id==account else{return}
+            guard accepted else{message="Allow notifications for Comps in Settings.";return}
+            stopLocal()
+            defaults.set(account,forKey:"dg.local")
+            updateStores(shops,account:account)
+            schedule()
+            _=await check()
+        }catch{message="Couldn't enable notifications. Try again."}
+    }
+    private static func candidate(_ shop:Inventory.Shop,since:Double,now:Double)->(Double,String)? {
+        let fresh=shop.items.compactMap { item -> (Double,String)? in
+            guard let s=item.state,let rise=s.rise,let from=rise.from,
+                  rise.at>since,rise.at<=now,s.at>=rise.at,now-rise.at<=3*stockHour,
+                  s.count>max(from,s.floor) else{return nil}
+            return (rise.at,item.name)
+        }
+        guard let at=fresh.map({$0.0}).max() else{return nil}
+        return (at,fresh.filter{$0.0==at}.map{$0.1}.joined(separator:", "))
+    }
+    #if DEBUG
+    static func verifyAlerts() throws {
+        func matches(_ count:Int,_ age:Double,_ since:Double)->Bool {
+            let at=20*stockHour-age
+            let reading=Inventory.Reading(at:at,count:count,floor:2,rise:.init(at:at,from:3),pending:nil)
+            let shop=Inventory.Shop(id:1,address:"Test",lat:0,lon:0,items:[.init(upc:"1",name:"Pack",history:nil,state:reading)])
+            return candidate(shop,since:since,now:20*stockHour) != nil
+        }
+        guard matches(4,0,1), !matches(3,0,1), !matches(5,4*stockHour,1),
+              !matches(4,0,20*stockHour),!matches(4,-1,1) else{throw URLError(.cannotParseResponse)}
+    }
+    #endif
+    @discardableResult func check(background:Bool=false) async -> Bool {
+        let account=localID
+        guard !account.isEmpty,!checking else{return true}
+        checking=true
+        defer{checking=false}
+        let center=UNUserNotificationCenter.current()
+        let status=await center.notificationSettings().authorizationStatus
+        guard status == .authorized || status == .provisional else{
+            message="Allow notifications for Comps in Settings.";return false
+        }
+        var results:[Inventory.Shop]=[]
+        // Locked devices use public readings for the last synced IDs. Never weaken Keychain protection.
+        if !background,let session=store?.member,session.user.id==account {
+            do {
+                var req=URLRequest(url:URL(string:stockHost+"/stock/favorites")!,timeoutInterval:12)
+                req.httpMethod="POST"
+                req.setValue("Bearer "+session.access_token,forHTTPHeaderField:"Authorization")
+                req.setValue("application/json",forHTTPHeaderField:"Content-Type")
+                req.httpBody=Data("{}".utf8)
+                let (data,response)=try await MemberAPI.client.data(for:req)
+                guard (response as? HTTPURLResponse)?.statusCode==200 else{throw URLError(.badServerResponse)}
+                struct Favorites:Decodable{let stores:[Inventory.Shop]}
+                results=try JSONDecoder().decode(Favorites.self,from:data).stores
+                updateStores(results.map{$0.id},account:account)
+            }catch{message="Couldn’t refresh favorites. Retrying automatically.";return false}
+        } else {
+            let saved=ids
+            results=await withTaskGroup(of:Inventory.Shop?.self) { group in
+                var shops:[Inventory.Shop]=[]
+                var remaining=saved.makeIterator()
+                func fetch(_ id:Int) async -> Inventory.Shop? {
+                    guard let url=URL(string:stockHost+"/stock/store?id="+String(id)) else{return nil}
+                    do{
+                        let (data,_)=try await URLSession.shared.data(for:URLRequest(url:url,cachePolicy:.reloadIgnoringLocalCacheData,timeoutInterval:9))
+                        return try JSONDecoder().decode(DGResult.self,from:data).shop
+                    }catch{return nil}
+                }
+                for _ in 0..<4 {if let id=remaining.next(){group.addTask{await fetch(id)}}}
+                for await shop in group {
+                    if let shop {shops.append(shop)}
+                    if !Task.isCancelled,let id=remaining.next(){group.addTask{await fetch(id)}}
+                }
+                return shops
+            }
+        }
+        var ok=results.count==ids.count
+        for shop in results {
+            guard !Task.isCancelled,account==localID else{return false}
+            let key="dg.since.\(shop.id)"
+            let since=defaults.double(forKey:key)
+            guard ids.contains(shop.id),since>0,let (at,names)=Self.candidate(shop,since:since,now:Date().timeIntervalSince1970*1000) else{continue}
+            let content=UNMutableNotificationContent()
+            content.title="Dollar General · Likely restock"
+            content.body=shop.address+" · "+names
+            content.sound = .default
+            content.threadIdentifier="dg.\(shop.id)"
+            content.userInfo=["store":shop.id,"account":account]
+            let identifier="dg.\(shop.id).\(Int(at))"
+            do {
+                try await center.add(UNNotificationRequest(identifier:identifier,content:content,trigger:nil))
+                if account==localID,ids.contains(shop.id){defaults.set(at,forKey:key)}
+                else {center.removeDeliveredNotifications(withIdentifiers:[identifier])}
+            }catch{ok=false}
+        }
+        guard !Task.isCancelled,account==localID else{return false}
+        if ok {
+            checked=Date();defaults.set(checked,forKey:"dg.checked")
+            if !schedulingIssue {message=""}
+        } else {message="Some stores couldn’t be checked. Retrying automatically."}
+        return ok
+    }
     func restore(_ app:Store) {
         store=app
+        if open {app.route=0}
         guard let session=app.member else{return}
+        if !localID.isEmpty && localID != session.user.id {stopLocal()}
+        local=localID==session.user.id
+        checked=defaults.object(forKey:"dg.checked") as? Date
+        if local {
+            BGTaskScheduler.shared.getPendingTaskRequests { requests in
+                if requests.isEmpty {Task { @MainActor in StockAlerts.shared.schedule() }}
+            }
+        }
         owner=session.user.id
         active=defaults.array(forKey:"stock."+owner) as? [Int] ?? []
         wanted=active
@@ -390,6 +553,7 @@ final class StockDelegate:NSObject,UIApplicationDelegate,UNUserNotificationCente
         catch {message="Couldn’t turn off alerts. Please retry."}
     }
     func signOut(_ session:MemberSession) async {
+        if session.user.id==localID {stopLocal()}
         guard !active.isEmpty else{return}
         UIApplication.shared.unregisterForRemoteNotifications()
         active=[];wanted=[];message=""
@@ -450,7 +614,7 @@ private struct StockSheet:View {
     @State private var favorites:[Inventory.Shop]=[]
     @State private var updating=false
     @State private var favoriteError=""
-    @State private var ready=false
+    @State private var alertShop:Inventory.Shop?
     @State private var showFavorites=false
     private struct SavedStores:Decodable {let stores:[Inventory.Shop];let pushReady:Bool}
     private func syncFavorites(_ shop:Inventory.Shop?=nil) async {
@@ -471,7 +635,7 @@ private struct StockSheet:View {
             let saved=try JSONDecoder().decode(SavedStores.self,from:data)
             guard app.member?.user.id==session.user.id else{return}
             favorites=saved.stores
-            ready=saved.pushReady
+            alerts.updateStores(saved.stores.map{$0.id},account:session.user.id)
             favoriteError=""
         } catch {favoriteError="Couldn’t sync favorites. Check sign-in and pull down to retry."}
     }
@@ -546,7 +710,7 @@ private struct StockSheet:View {
                     if partial {Text("Showing available stores. Some locations may be missing.").font(.caption)}
                 }
                 favoriteSection
-                if !favorites.isEmpty {notifications(favorites.map{$0.id})}
+                if !favorites.isEmpty || alerts.local || !alerts.active.isEmpty {notifications(favorites.map{$0.id})}
                 if !errorText.isEmpty {Text(errorText)}
                 if let data=snapshot {
                     let shops=data.stores.sorted{miles($0)<miles($1)}
@@ -579,6 +743,16 @@ private struct StockSheet:View {
                 } else if errorText.isEmpty { ProgressView("Checking nearby stores") }
             }
             .navigationTitle("Local stock")
+            .navigationDestination(item:$alerts.destination){ id in
+                if let shop=favorites.first(where:{$0.id==id}) ?? alertShop,shop.id==id {
+                    StockTrend(shop:shop,zip:zip)
+                }else{
+                    ProgressView("Opening store").task(id:id){
+                        do{alertShop=try await DGResult.load(id,zip:zip).shop}
+                        catch{alerts.destination=nil;favoriteError="Couldn’t open this store. Try again."}
+                    }
+                }
+            }
             .toolbar {Button("Done"){dismiss()}}
             .refreshable {await refresh();await syncFavorites()}
             .task(id:app.member?.user.id){favorites=[];showFavorites=false;await syncFavorites()}
@@ -595,17 +769,24 @@ private struct StockSheet:View {
     private func notifications(_ ids:[Int])->some View {
         Section {
             if let session=app.member {
-                if ready {
-                    Button {Task {await alerts.enable(ids,app:app)}} label:{
-                        Label(alerts.active.isEmpty ? "Notify me · \(ids.count) stores" : "Update alerts · \(ids.count) stores",systemImage:"bell.badge")
+                if alerts.active.isEmpty {
+                    Button {Task {await alerts.toggleLocal(ids,app:app)}} label:{
+                        Label(alerts.local ? "Turn off restock alerts" : "Enable restock alerts",systemImage:alerts.local ? "bell.slash" : "bell.badge")
                     }
-                } else {Link("Web alerts · Open Comps in Safari",destination:URL(string:stockHost+"/#stock")!)}
+                    if alerts.local {
+                        if let date=alerts.checked {HStack{Text("Last check");Spacer();Text(date,style:.relative);Text("ago")}.font(.caption)}
+                        Button("Check now"){Task{await alerts.check()}}
+                        if UIApplication.shared.backgroundRefreshStatus != .available {
+                            Link("Background refresh is off · Settings",destination:URL(string:UIApplication.openSettingsURLString)!)
+                        }
+                    }
+                }
                 if !alerts.active.isEmpty {
                     Button("Turn off alerts (\(alerts.active.count) stores)"){Task{await alerts.disable(session)}}
                 }
                 if !alerts.message.isEmpty {Text(alerts.message).font(.caption)}
             } else {Label("Sign in for restock alerts",systemImage:"bell")}
-        } footer:{Text("Two elevated readings trigger a likely restock. For web alerts, add Comps to your Home Screen, sign in and enable alerts.")}
+        } footer:{Text("Alerts follow your favorites after two elevated readings. iOS schedules background checks, so alerts can be delayed. Reopen Comps after force-quitting.")}
     }
     private struct Day:Identifiable {let id:Date;let count:Int}
     private func history(_ data:Inventory,_ shops:[Inventory.Shop])->some View {

@@ -9,6 +9,8 @@
  <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
  <key>CFBundleShortVersionString</key><string>$(MARKETING_VERSION)</string>
  <key>CFBundleVersion</key><string>$(CURRENT_PROJECT_VERSION)</string>
+ <key>UIBackgroundModes</key><array><string>fetch</string></array>
+ <key>BGTaskSchedulerPermittedIdentifiers</key><array><string>com.comps.studio.restock</string></array>
  <key>LSRequiresIPhoneOS</key><true/>
  <key>NSLocationWhenInUseUsageDescription</key><string>Sort Dollar General stores by distance and select nearby stores for alerts. Coordinates stay on this iPhone.</string>
  <key>NSCameraUsageDescription</key><string>Read the names and numbers on cards you scan. Photos stay on this iPhone.</string>
