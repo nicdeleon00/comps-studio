@@ -215,7 +215,7 @@ function Importer() {
   )
 }
 const ipaURL =
-  'https://github.com/nicdeleon00/comps-studio/releases/download/ios-test-52425387197/Comps-Studio.ipa'
+  'https://github.com/nicdeleon00/comps-studio/releases/download/ios-test-52651210874/Comps-Studio.ipa'
 function IPhoneDownload({ full = false }: { full?: boolean }) {
   return (
     <a
