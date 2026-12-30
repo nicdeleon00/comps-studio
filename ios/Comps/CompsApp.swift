@@ -67,7 +67,7 @@ private final class ImageCache {
     static let shared = ImageCache()
     let images = NSCache<NSNumber, UIImage>()
     private init() { images.countLimit = 130; images.totalCostLimit = 36 * 1024 * 1024 }
-    func image(_ id: Int) async -> UIImage? {
+    func image(_ id: Int, sealed:Bool) async -> UIImage? {
         let key = NSNumber(value:id)
         if let image = images.object(forKey:key) { return image }
         var bytes: Data?
@@ -76,7 +76,10 @@ private final class ImageCache {
         } else {
             bytes = try? await Catalog.download("https://tcgplayer-cdn.tcgplayer.com/product/\(id)_400w.jpg")
         }
-        guard let bytes,let image = UIImage(data:bytes) else { return nil }
+        guard let bytes,var image = UIImage(data:bytes) else { return nil }
+        if sealed,let cg=image.cgImage,cg.colorSpace?.model == .rgb,let cutout=cg.copy(maskingColorComponents:[CGFloat(244),255,244,255,244,255]){
+            image=UIImage(cgImage:cutout,scale:image.scale,orientation:image.imageOrientation)
+        }
         images.setObject(image,forKey:key,cost:Int(image.size.width * image.size.height * 4))
         return image
     }
@@ -97,14 +100,14 @@ struct Art: View {
                         else { ProgressView().controlSize(.small) }
                     }
                     .frame(width:box.size.width,height:box.size.height)
-                    .background(item.type == .sealed ? Color.white : Color.gray.opacity(0.12))
+                    .background(item.type == .sealed ? Color.clear : Color.gray.opacity(0.12))
                     .clipShape(RoundedRectangle(cornerRadius:box.size.width * 0.051))
                 }
             }
             .accessibilityLabel(item.name)
             .task(id:item.id) {
                 image = nil; failed = false
-                let next = await ImageCache.shared.image(item.id)
+                let next = await ImageCache.shared.image(item.id,sealed:item.type == .sealed)
                 guard !Task.isCancelled else { return }
                 image = next; failed = next == nil
             }
@@ -148,7 +151,7 @@ struct ItemRow: View {
     var spark: [Sample] = []
     var body: some View {
         HStack(spacing:12) {
-            Art(item:item).frame(width:40)
+            Art(item:item).frame(width:54)
             VStack(alignment:.leading,spacing:4) {
                 Text(item.short).font(.subheadline.weight(.semibold)).lineLimit(2)
                 Text(note ?? item.caption).font(.caption).foregroundStyle(.secondary).lineLimit(2)

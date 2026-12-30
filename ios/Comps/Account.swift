@@ -56,6 +56,7 @@ struct Proposal: Codable,Identifiable {
     let outgoing:Bool
     let stage:String
     let confirmed:Bool
+    let giving,receiving:[PublicCard]?
     let give:PublicCard
     let take:PublicCard
 }
@@ -65,6 +66,7 @@ struct MemberLibrary: Codable {
     var shared:[String]
     var friends:[Contact]
     var trades:[Proposal]
+    var marks:[PortfolioMark]?
     var book:Book
     var pending:String?
     var path:URL { URL.applicationSupportDirectory.appending(path:"library-"+code+".json") }
@@ -99,7 +101,7 @@ enum MemberAPI {
         return bytes
     }
     static func run(_ session:MemberSession,_ action:String,_ args:[String:Any]=[:]) async throws -> MemberLibrary {
-        let data=try await post("/rest/v1/rpc/studio_run",body:["action":action,"args":args],token:session.access_token)
+        let data=try await post("/rest/v1/rpc/studio_run",body:["action":action,"args":args.merging(["multi":true]){_,new in new}],token:session.access_token)
         let value=try JSONDecoder().decode(MemberLibrary.self,from:data)
         _ = try Book.decode(JSONEncoder().encode(value.book))
         return value

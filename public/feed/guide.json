@@ -3459,5 +3459,1582 @@
     "24382",
     "24493",
     "24864"
-  ]
+  ],
+  "slots": {
+    "1367": {
+      "Common": 5,
+      "Uncommon": 3
+    },
+    "1368": {
+      "Common": 5,
+      "Uncommon": 3
+    },
+    "1369": {
+      "Common": 5,
+      "Uncommon": 3
+    },
+    "1370": {
+      "Common": 5,
+      "Uncommon": 3
+    },
+    "1380": {
+      "Common": 5,
+      "Uncommon": 3
+    },
+    "1381": {
+      "Common": 5,
+      "Uncommon": 3
+    },
+    "1382": {
+      "Common": 5,
+      "Uncommon": 3
+    },
+    "1384": {
+      "Common": 5,
+      "Uncommon": 3
+    },
+    "1385": {
+      "Common": 5,
+      "Uncommon": 3
+    },
+    "1386": {
+      "Common": 5,
+      "Uncommon": 3
+    },
+    "1387": {
+      "Common": 5,
+      "Uncommon": 3
+    },
+    "1390": {
+      "Common": 5,
+      "Uncommon": 3
+    },
+    "1391": {
+      "Common": 5,
+      "Uncommon": 3
+    },
+    "1394": {
+      "Common": 5,
+      "Uncommon": 3
+    },
+    "1399": {
+      "Common": 5,
+      "Uncommon": 3
+    },
+    "1400": {
+      "Common": 5,
+      "Uncommon": 3
+    },
+    "1402": {
+      "Common": 5,
+      "Uncommon": 3
+    },
+    "1403": {
+      "Common": 5,
+      "Uncommon": 3
+    },
+    "1405": {
+      "Common": 5,
+      "Uncommon": 3
+    },
+    "1406": {
+      "Common": 5,
+      "Uncommon": 3
+    },
+    "1408": {
+      "Common": 5,
+      "Uncommon": 3
+    },
+    "1412": {
+      "Common": 5,
+      "Uncommon": 3
+    },
+    "1413": {
+      "Common": 5,
+      "Uncommon": 3
+    },
+    "1415": {
+      "Common": 5,
+      "Uncommon": 3
+    },
+    "1417": {
+      "Common": 5,
+      "Uncommon": 3
+    },
+    "1424": {
+      "Common": 5,
+      "Uncommon": 3
+    },
+    "1430": {
+      "Common": 5,
+      "Uncommon": 3
+    },
+    "1464": {
+      "Common": 5,
+      "Uncommon": 3
+    },
+    "1481": {
+      "Common": 5,
+      "Uncommon": 3
+    },
+    "1494": {
+      "Common": 5,
+      "Uncommon": 3
+    },
+    "1509": {
+      "Common": 5,
+      "Uncommon": 3
+    },
+    "1534": {
+      "Common": 5,
+      "Uncommon": 3
+    },
+    "1576": {
+      "Common": 5,
+      "Uncommon": 3
+    },
+    "1661": {
+      "Common": 5,
+      "Uncommon": 3
+    },
+    "1701": {
+      "Common": 5,
+      "Uncommon": 3
+    },
+    "1780": {
+      "Common": 5,
+      "Uncommon": 3
+    },
+    "1815": {
+      "Common": 5,
+      "Uncommon": 3
+    },
+    "1842": {
+      "Common": 5,
+      "Uncommon": 3
+    },
+    "1863": {
+      "Common": 5,
+      "Uncommon": 3
+    },
+    "1919": {
+      "Common": 5,
+      "Uncommon": 3
+    },
+    "1957": {
+      "Common": 5,
+      "Uncommon": 3
+    },
+    "2071": {
+      "Common": 5,
+      "Uncommon": 3
+    },
+    "2178": {
+      "Common": 5,
+      "Uncommon": 3
+    },
+    "2209": {
+      "Common": 5,
+      "Uncommon": 3
+    },
+    "2278": {
+      "Common": 5,
+      "Uncommon": 3
+    },
+    "2328": {
+      "Common": 5,
+      "Uncommon": 3
+    },
+    "2377": {
+      "Common": 5,
+      "Uncommon": 3
+    },
+    "2420": {
+      "Common": 5,
+      "Uncommon": 3
+    },
+    "2464": {
+      "Common": 5,
+      "Uncommon": 3
+    },
+    "2534": {
+      "Common": 5,
+      "Uncommon": 3
+    },
+    "2585": {
+      "Common": 5,
+      "Uncommon": 3
+    },
+    "2626": {
+      "Common": 5,
+      "Uncommon": 3
+    },
+    "2675": {
+      "Common": 5,
+      "Uncommon": 3
+    },
+    "2701": {
+      "Pokémon V": 0.125,
+      "VMAX": 0.0425531914893617,
+      "Full art": 0.04
+    },
+    "2754": {
+      "Pokémon V": 0.1111111111111111,
+      "VMAX": 0.05263157894736842,
+      "Full art": 0.03125
+    },
+    "2765": {
+      "Common": 5,
+      "Uncommon": 3
+    },
+    "2807": {
+      "VMAX": 0.03333333333333333,
+      "Full art": 0.037037037037037035
+    },
+    "2848": {
+      "Pokémon V": 0.1111111111111111,
+      "VMAX": 0.06060606060606061,
+      "Full art": 0.0273972602739726
+    },
+    "2906": {
+      "Pokémon V": 0.09090909090909091,
+      "VMAX": 0.03773584905660377,
+      "Full art": 0.038461538461538464
+    },
+    "2948": {
+      "Pokémon V": 0.13333333333333333,
+      "Full art": 0.05263157894736842
+    },
+    "3040": {
+      "Pokémon V": 0.13333333333333333,
+      "Full art": 0.019801980198019802
+    },
+    "3118": {
+      "Pokémon V": 0.11764705882352941,
+      "Full art": 0.0196078431372549
+    },
+    "3170": {
+      "Pokémon V": 0.11764705882352941,
+      "Full art": 0.020833333333333332
+    },
+    "17688": {
+      "Pokémon V": 0.125
+    },
+    "22873": {
+      "Double Rare": 0.14285714285714285,
+      "Ultra Rare": 0.06666666666666667,
+      "Illustration Rare": 0.07692307692307693,
+      "Special Illustration Rare": 0.03125,
+      "Hyper Rare": 0.018518518518518517,
+      "Mega Hyper Rare": 0.018518518518518517,
+      "Common": 4,
+      "Uncommon": 3,
+      "Rare": 0.7904761904761906
+    },
+    "23120": {
+      "Double Rare": 0.14285714285714285,
+      "Ultra Rare": 0.06666666666666667,
+      "Illustration Rare": 0.07692307692307693,
+      "Special Illustration Rare": 0.03125,
+      "Hyper Rare": 0.017543859649122806,
+      "Mega Hyper Rare": 0.017543859649122806,
+      "Common": 4,
+      "Uncommon": 3,
+      "Rare": 0.7904761904761906
+    },
+    "23228": {
+      "Double Rare": 0.14285714285714285,
+      "Ultra Rare": 0.06666666666666667,
+      "Illustration Rare": 0.07692307692307693,
+      "Special Illustration Rare": 0.03125,
+      "Hyper Rare": 0.019230769230769232,
+      "Mega Hyper Rare": 0.019230769230769232,
+      "Common": 4,
+      "Uncommon": 3,
+      "Rare": 0.7904761904761906
+    },
+    "23237": {
+      "Double Rare": 0.125,
+      "Ultra Rare": 0.0625,
+      "Illustration Rare": 0.08333333333333333,
+      "Special Illustration Rare": 0.03125,
+      "Hyper Rare": 0.019230769230769232,
+      "Mega Hyper Rare": 0.019230769230769232,
+      "Common": 4,
+      "Uncommon": 3,
+      "Rare": 0.8125
+    },
+    "23286": {
+      "Double Rare": 0.16666666666666666,
+      "Ultra Rare": 0.06666666666666667,
+      "Illustration Rare": 0.07692307692307693,
+      "Special Illustration Rare": 0.02127659574468085,
+      "Hyper Rare": 0.012195121951219513,
+      "Mega Hyper Rare": 0.012195121951219513,
+      "Common": 4,
+      "Uncommon": 3,
+      "Rare": 0.7666666666666667
+    },
+    "23353": {
+      "Double Rare": 0.16666666666666666,
+      "Ultra Rare": 0.06666666666666667,
+      "Illustration Rare": 0.07142857142857142,
+      "Special Illustration Rare": 0.017241379310344827,
+      "Hyper Rare": 0.016129032258064516,
+      "Mega Hyper Rare": 0.016129032258064516,
+      "Common": 4,
+      "Uncommon": 3,
+      "Rare": 0.7666666666666667
+    },
+    "23381": {
+      "Double Rare": 0.16666666666666666,
+      "Ultra Rare": 0.06666666666666667,
+      "Illustration Rare": 0.07692307692307693,
+      "Special Illustration Rare": 0.011764705882352941,
+      "Hyper Rare": 0.007194244604316547,
+      "Mega Hyper Rare": 0.007194244604316547,
+      "Common": 4,
+      "Uncommon": 3,
+      "Rare": 0.7666666666666667
+    },
+    "23473": {
+      "Double Rare": 0.16666666666666666,
+      "Ultra Rare": 0.06666666666666667,
+      "Illustration Rare": 0.07692307692307693,
+      "Special Illustration Rare": 0.011764705882352941,
+      "Hyper Rare": 0.006802721088435374,
+      "Mega Hyper Rare": 0.006802721088435374,
+      "Common": 4,
+      "Uncommon": 3,
+      "Rare": 0.7666666666666667
+    },
+    "23529": {
+      "Ultra Rare": 0.03333333333333333,
+      "Illustration Rare": 0.08333333333333333,
+      "Special Illustration Rare": 0.017543859649122806,
+      "Hyper Rare": 0.00847457627118644,
+      "Mega Hyper Rare": 0.00847457627118644,
+      "Common": 4,
+      "Uncommon": 3
+    },
+    "23537": {
+      "Double Rare": 0.16666666666666666,
+      "Ultra Rare": 0.06666666666666667,
+      "Illustration Rare": 0.07692307692307693,
+      "Special Illustration Rare": 0.011111111111111112,
+      "Hyper Rare": 0.0072992700729927005,
+      "Mega Hyper Rare": 0.0072992700729927005,
+      "Common": 4,
+      "Uncommon": 3,
+      "Rare": 0.7666666666666667
+    },
+    "23598": {
+      "Art Rare": 0.1
+    },
+    "23600": {
+      "Art Rare": 0.1
+    },
+    "23602": {
+      "Art Rare": 0.1
+    },
+    "23603": {
+      "Art Rare": 0.1
+    },
+    "23604": {
+      "Art Rare": 0.1
+    },
+    "23605": {
+      "Art Rare": 0.1
+    },
+    "23606": {
+      "Art Rare": 0.1
+    },
+    "23607": {
+      "Art Rare": 0.1
+    },
+    "23608": {
+      "Art Rare": 0.1
+    },
+    "23609": {
+      "Art Rare": 0.1
+    },
+    "23610": {
+      "Art Rare": 0.1
+    },
+    "23611": {
+      "Art Rare": 0.1
+    },
+    "23612": {
+      "Art Rare": 0.1
+    },
+    "23613": {
+      "Art Rare": 0.1
+    },
+    "23614": {
+      "Art Rare": 0.1
+    },
+    "23615": {
+      "Art Rare": 0.1
+    },
+    "23651": {
+      "Double Rare": 0.16666666666666666,
+      "Ultra Rare": 0.06666666666666667,
+      "Illustration Rare": 0.07692307692307693,
+      "Special Illustration Rare": 0.011494252873563218,
+      "Hyper Rare": 0.005291005291005291,
+      "Mega Hyper Rare": 0.005291005291005291,
+      "Common": 4,
+      "Uncommon": 3,
+      "Rare": 0.7666666666666667
+    },
+    "23777": {
+      "Art Rare": 0.1
+    },
+    "23821": {
+      "Double Rare": 0.16666666666666666,
+      "Ultra Rare": 0.07692307692307693,
+      "Special Illustration Rare": 0.022222222222222223,
+      "Hyper Rare": 0.00558659217877095,
+      "Mega Hyper Rare": 0.00558659217877095,
+      "Common": 4,
+      "Uncommon": 3,
+      "Rare": 0.7564102564102564
+    },
+    "24073": {
+      "Double Rare": 0.2,
+      "Ultra Rare": 0.06666666666666667,
+      "Illustration Rare": 0.08333333333333333,
+      "Special Illustration Rare": 0.011627906976744186,
+      "Hyper Rare": 0.0072992700729927005,
+      "Mega Hyper Rare": 0.0072992700729927005,
+      "Common": 4,
+      "Uncommon": 3,
+      "Rare": 0.7333333333333334
+    },
+    "24173": {
+      "Art Rare": 0.1
+    },
+    "24260": {
+      "Art Rare": 0.1
+    },
+    "24269": {
+      "Double Rare": 0.2,
+      "Ultra Rare": 0.0625,
+      "Illustration Rare": 0.08333333333333333,
+      "Special Illustration Rare": 0.010638297872340425,
+      "Hyper Rare": 0.006711409395973154,
+      "Mega Hyper Rare": 0.006711409395973154,
+      "Common": 4,
+      "Uncommon": 3,
+      "Rare": 0.7375
+    },
+    "24310": {
+      "Art Rare": 0.1
+    },
+    "24325": {
+      "Double Rare": 0.2,
+      "Ultra Rare": 0.058823529411764705,
+      "Illustration Rare": 0.16666666666666666,
+      "Special Illustration Rare": 0.0125,
+      "Common": 4,
+      "Uncommon": 3,
+      "Rare": 0.7411764705882353
+    },
+    "24326": {
+      "Double Rare": 0.2,
+      "Ultra Rare": 0.058823529411764705,
+      "Illustration Rare": 0.16666666666666666,
+      "Special Illustration Rare": 0.0125,
+      "Common": 4,
+      "Uncommon": 3,
+      "Rare": 0.7411764705882353
+    },
+    "24380": {
+      "Double Rare": 0.2,
+      "Ultra Rare": 0.08333333333333333,
+      "Illustration Rare": 0.1111111111111111,
+      "Special Illustration Rare": 0.009900990099009901,
+      "Hyper Rare": 0.0007936507936507937,
+      "Mega Hyper Rare": 0.0007936507936507937,
+      "Common": 4,
+      "Uncommon": 3,
+      "Rare": 0.7166666666666667
+    },
+    "24448": {
+      "Double Rare": 0.2,
+      "Ultra Rare": 0.08333333333333333,
+      "Illustration Rare": 0.1111111111111111,
+      "Special Illustration Rare": 0.0125,
+      "Hyper Rare": 0.0007936507936507937,
+      "Mega Hyper Rare": 0.0007936507936507937,
+      "Common": 4,
+      "Uncommon": 3,
+      "Rare": 0.7166666666666667
+    },
+    "24541": {
+      "Double Rare": 0.2,
+      "Ultra Rare": 0.047619047619047616,
+      "Illustration Rare": 0.1111111111111111,
+      "Special Illustration Rare": 0.014492753623188406,
+      "Hyper Rare": 0.0019011406844106464,
+      "Mega Hyper Rare": 0.0019011406844106464,
+      "Common": 4,
+      "Uncommon": 3,
+      "Rare": 0.7523809523809524
+    },
+    "24587": {
+      "Ultra Rare": 0.09090909090909091,
+      "Illustration Rare": 0.1111111111111111,
+      "Special Illustration Rare": 0.0125,
+      "Hyper Rare": 0.0007142857142857143,
+      "Mega Hyper Rare": 0.0007142857142857143,
+      "Common": 4,
+      "Uncommon": 3
+    },
+    "24655": {
+      "Double Rare": 0.2222222222222222,
+      "Ultra Rare": 0.08333333333333333,
+      "Illustration Rare": 0.10526315789473684,
+      "Special Illustration Rare": 0.012121212121212121,
+      "Hyper Rare": 0.0010256410256410256,
+      "Mega Hyper Rare": 0.0010256410256410256,
+      "Common": 4,
+      "Uncommon": 3,
+      "Rare": 0.6944444444444444
+    },
+    "24688": {
+      "Double Rare": 0.2,
+      "Ultra Rare": 0.08333333333333333,
+      "Illustration Rare": 0.1,
+      "Special Illustration Rare": 0.00975609756097561,
+      "Hyper Rare": 0.0007604562737642585,
+      "Mega Hyper Rare": 0.0007604562737642585,
+      "Common": 4,
+      "Uncommon": 3,
+      "Rare": 0.7166666666666667
+    },
+    "24722": {
+      "Double Rare": 0.2222222222222222,
+      "Illustration Rare": 0.18181818181818182,
+      "Special Illustration Rare": 0.04878048780487805
+    },
+    "24831": {
+      "Double Rare": 0.2,
+      "Ultra Rare": 0.08,
+      "Illustration Rare": 0.1,
+      "Special Illustration Rare": 0.011764705882352941,
+      "Hyper Rare": 0.0008438818565400844,
+      "Mega Hyper Rare": 0.0008438818565400844,
+      "Common": 4,
+      "Uncommon": 3,
+      "Rare": 0.7200000000000001
+    }
+  },
+  "partial": [
+    "1367",
+    "1368",
+    "1369",
+    "1370",
+    "1380",
+    "1381",
+    "1382",
+    "1384",
+    "1385",
+    "1386",
+    "1387",
+    "1390",
+    "1391",
+    "1394",
+    "1399",
+    "1400",
+    "1402",
+    "1403",
+    "1405",
+    "1406",
+    "1408",
+    "1412",
+    "1413",
+    "1415",
+    "1417",
+    "1424",
+    "1430",
+    "1464",
+    "1481",
+    "1494",
+    "1509",
+    "1534",
+    "1576",
+    "1661",
+    "1701",
+    "1780",
+    "1815",
+    "1842",
+    "1863",
+    "1919",
+    "1957",
+    "2071",
+    "2178",
+    "2209",
+    "2278",
+    "2328",
+    "2377",
+    "2420",
+    "2464",
+    "2534",
+    "2585",
+    "2626",
+    "2675",
+    "2701",
+    "2754",
+    "2765",
+    "2807",
+    "2848",
+    "2906",
+    "2948",
+    "3040",
+    "3118",
+    "3170",
+    "17688",
+    "23529",
+    "23598",
+    "23600",
+    "23602",
+    "23603",
+    "23604",
+    "23605",
+    "23606",
+    "23607",
+    "23608",
+    "23609",
+    "23610",
+    "23611",
+    "23612",
+    "23613",
+    "23614",
+    "23615",
+    "23777",
+    "24173",
+    "24260",
+    "24310",
+    "24587",
+    "24722"
+  ],
+  "extraPacks": {
+    "91595": {
+      "packs": 1,
+      "retail": 0
+    },
+    "91601": {
+      "packs": 36,
+      "retail": 0
+    },
+    "91602": {
+      "packs": 1,
+      "retail": 0
+    },
+    "92168": {
+      "packs": 36,
+      "retail": 0
+    },
+    "92169": {
+      "packs": 1,
+      "retail": 0
+    },
+    "94622": {
+      "packs": 1,
+      "retail": 0
+    },
+    "97750": {
+      "packs": 36,
+      "retail": 0
+    },
+    "97751": {
+      "packs": 1,
+      "retail": 0
+    },
+    "98026": {
+      "packs": 36,
+      "retail": 0
+    },
+    "98515": {
+      "packs": 1,
+      "retail": 0
+    },
+    "98516": {
+      "packs": 36,
+      "retail": 0
+    },
+    "98517": {
+      "packs": 1,
+      "retail": 0
+    },
+    "98521": {
+      "packs": 1,
+      "retail": 0
+    },
+    "98525": {
+      "packs": 1,
+      "retail": 0
+    },
+    "98526": {
+      "packs": 1,
+      "retail": 0
+    },
+    "98530": {
+      "packs": 1,
+      "retail": 0
+    },
+    "98534": {
+      "packs": 1,
+      "retail": 0
+    },
+    "98537": {
+      "packs": 1,
+      "retail": 0
+    },
+    "98538": {
+      "packs": 1,
+      "retail": 0
+    },
+    "98541": {
+      "packs": 1,
+      "retail": 0
+    },
+    "98542": {
+      "packs": 1,
+      "retail": 0
+    },
+    "98545": {
+      "packs": 1,
+      "retail": 0
+    },
+    "98549": {
+      "packs": 1,
+      "retail": 0
+    },
+    "98553": {
+      "packs": 1,
+      "retail": 0
+    },
+    "98554": {
+      "packs": 1,
+      "retail": 0
+    },
+    "98560": {
+      "packs": 36,
+      "retail": 0
+    },
+    "98561": {
+      "packs": 1,
+      "retail": 0
+    },
+    "98569": {
+      "packs": 1,
+      "retail": 0
+    },
+    "98570": {
+      "packs": 1,
+      "retail": 0
+    },
+    "98573": {
+      "packs": 1,
+      "retail": 0
+    },
+    "98574": {
+      "packs": 1,
+      "retail": 0
+    },
+    "98582": {
+      "packs": 1,
+      "retail": 0
+    },
+    "98585": {
+      "packs": 1,
+      "retail": 0
+    },
+    "98586": {
+      "packs": 1,
+      "retail": 0
+    },
+    "98589": {
+      "packs": 1,
+      "retail": 0
+    },
+    "98591": {
+      "packs": 1,
+      "retail": 0
+    },
+    "98594": {
+      "packs": 1,
+      "retail": 0
+    },
+    "100489": {
+      "packs": 36,
+      "retail": 0
+    },
+    "100490": {
+      "packs": 1,
+      "retail": 0
+    },
+    "107101": {
+      "packs": 36,
+      "retail": 0
+    },
+    "107666": {
+      "packs": 1,
+      "retail": 0
+    },
+    "111279": {
+      "packs": 1,
+      "retail": 0
+    },
+    "117478": {
+      "packs": 36,
+      "retail": 0
+    },
+    "120076": {
+      "packs": 36,
+      "retail": 0
+    },
+    "123446": {
+      "packs": 36,
+      "retail": 0
+    },
+    "126048": {
+      "packs": 36,
+      "retail": 0
+    },
+    "129385": {
+      "packs": 1,
+      "retail": 0
+    },
+    "129888": {
+      "packs": 36,
+      "retail": 0
+    },
+    "129889": {
+      "packs": 1,
+      "retail": 0
+    },
+    "129906": {
+      "packs": 1,
+      "retail": 0
+    },
+    "129907": {
+      "packs": 1,
+      "retail": 0
+    },
+    "130013": {
+      "packs": 1,
+      "retail": 0
+    },
+    "133773": {
+      "packs": 36,
+      "retail": 0
+    },
+    "133774": {
+      "packs": 1,
+      "retail": 0
+    },
+    "146995": {
+      "packs": 36,
+      "retail": 0
+    },
+    "146996": {
+      "packs": 1,
+      "retail": 0
+    },
+    "155661": {
+      "packs": 36,
+      "retail": 0
+    },
+    "155662": {
+      "packs": 1,
+      "retail": 0
+    },
+    "164296": {
+      "packs": 36,
+      "retail": 0
+    },
+    "164297": {
+      "packs": 1,
+      "retail": 0
+    },
+    "168114": {
+      "packs": 1,
+      "retail": 0
+    },
+    "170273": {
+      "packs": 36,
+      "retail": 0
+    },
+    "170274": {
+      "packs": 1,
+      "retail": 0
+    },
+    "175509": {
+      "packs": 36,
+      "retail": 0
+    },
+    "175510": {
+      "packs": 1,
+      "retail": 0
+    },
+    "181698": {
+      "packs": 36,
+      "retail": 0
+    },
+    "181699": {
+      "packs": 1,
+      "retail": 0
+    },
+    "185717": {
+      "packs": 36,
+      "retail": 0
+    },
+    "185718": {
+      "packs": 1,
+      "retail": 0
+    },
+    "191882": {
+      "packs": 36,
+      "retail": 0
+    },
+    "191883": {
+      "packs": 1,
+      "retail": 0
+    },
+    "199261": {
+      "packs": 36,
+      "retail": 0
+    },
+    "199263": {
+      "packs": 1,
+      "retail": 0
+    },
+    "206027": {
+      "packs": 36,
+      "retail": 0
+    },
+    "206028": {
+      "packs": 1,
+      "retail": 0
+    },
+    "210561": {
+      "packs": 36,
+      "retail": 0
+    },
+    "210562": {
+      "packs": 1,
+      "retail": 0
+    },
+    "216852": {
+      "packs": 1,
+      "retail": 0
+    },
+    "216853": {
+      "packs": 36,
+      "retail": 0
+    },
+    "221312": {
+      "packs": 1,
+      "retail": 0
+    },
+    "221313": {
+      "packs": 36,
+      "retail": 0
+    },
+    "221744": {
+      "packs": 3,
+      "retail": 0
+    },
+    "221745": {
+      "packs": 3,
+      "retail": 0
+    },
+    "221752": {
+      "packs": 8,
+      "retail": 0
+    },
+    "228821": {
+      "packs": 10,
+      "retail": 0
+    },
+    "229276": {
+      "packs": 1,
+      "retail": 0
+    },
+    "229277": {
+      "packs": 36,
+      "retail": 0
+    },
+    "232636": {
+      "packs": 1,
+      "retail": 0
+    },
+    "236257": {
+      "packs": 1,
+      "retail": 0
+    },
+    "236258": {
+      "packs": 36,
+      "retail": 0
+    },
+    "236260": {
+      "packs": 8,
+      "retail": 0
+    },
+    "236261": {
+      "packs": 8,
+      "retail": 0
+    },
+    "236268": {
+      "packs": 3,
+      "retail": 0
+    },
+    "236269": {
+      "packs": 3,
+      "retail": 0
+    },
+    "242013": {
+      "packs": 1,
+      "retail": 0
+    },
+    "242434": {
+      "packs": 8,
+      "retail": 0
+    },
+    "242435": {
+      "packs": 3,
+      "retail": 0
+    },
+    "242436": {
+      "packs": 36,
+      "retail": 0
+    },
+    "242438": {
+      "packs": 1,
+      "retail": 0
+    },
+    "242443": {
+      "packs": 8,
+      "retail": 0
+    },
+    "242444": {
+      "packs": 3,
+      "retail": 0
+    },
+    "244337": {
+      "packs": 1,
+      "retail": 0
+    },
+    "245143": {
+      "packs": 1,
+      "retail": 0
+    },
+    "245856": {
+      "packs": 2,
+      "retail": 0
+    },
+    "247646": {
+      "packs": 1,
+      "retail": 0
+    },
+    "247654": {
+      "packs": 36,
+      "retail": 0
+    },
+    "247656": {
+      "packs": 1,
+      "retail": 0
+    },
+    "247667": {
+      "packs": 3,
+      "retail": 0
+    },
+    "247668": {
+      "packs": 3,
+      "retail": 0
+    },
+    "247671": {
+      "packs": 8,
+      "retail": 0
+    },
+    "251879": {
+      "packs": 1,
+      "retail": 0
+    },
+    "256124": {
+      "packs": 1,
+      "retail": 0
+    },
+    "256125": {
+      "packs": 1,
+      "retail": 0
+    },
+    "256130": {
+      "packs": 3,
+      "retail": 0
+    },
+    "256132": {
+      "packs": 3,
+      "retail": 0
+    },
+    "256138": {
+      "packs": 8,
+      "retail": 0
+    },
+    "256141": {
+      "packs": 36,
+      "retail": 0
+    },
+    "257320": {
+      "packs": 1,
+      "retail": 0
+    },
+    "263544": {
+      "packs": 1,
+      "retail": 0
+    },
+    "264421": {
+      "packs": 1,
+      "retail": 0
+    },
+    "265519": {
+      "packs": 36,
+      "retail": 0
+    },
+    "265521": {
+      "packs": 1,
+      "retail": 0
+    },
+    "265524": {
+      "packs": 3,
+      "retail": 0
+    },
+    "265525": {
+      "packs": 3,
+      "retail": 0
+    },
+    "265526": {
+      "packs": 1,
+      "retail": 0
+    },
+    "265527": {
+      "packs": 8,
+      "retail": 0
+    },
+    "268448": {
+      "packs": 1,
+      "retail": 0
+    },
+    "272648": {
+      "packs": 1,
+      "retail": 0
+    },
+    "277324": {
+      "packs": 36,
+      "retail": 0
+    },
+    "277325": {
+      "packs": 1,
+      "retail": 0
+    },
+    "277326": {
+      "packs": 1,
+      "retail": 0
+    },
+    "277329": {
+      "packs": 3,
+      "retail": 0
+    },
+    "277330": {
+      "packs": 3,
+      "retail": 0
+    },
+    "277335": {
+      "packs": 8,
+      "retail": 0
+    },
+    "278819": {
+      "packs": 6,
+      "retail": 0
+    },
+    "283388": {
+      "packs": 1,
+      "retail": 0
+    },
+    "283389": {
+      "packs": 36,
+      "retail": 0
+    },
+    "283393": {
+      "packs": 3,
+      "retail": 0
+    },
+    "283394": {
+      "packs": 3,
+      "retail": 0
+    },
+    "283396": {
+      "packs": 6,
+      "retail": 0
+    },
+    "283397": {
+      "packs": 1,
+      "retail": 0
+    },
+    "283401": {
+      "packs": 8,
+      "retail": 0
+    },
+    "453466": {
+      "packs": 1,
+      "retail": 0
+    },
+    "453470": {
+      "packs": 10,
+      "retail": 0
+    },
+    "478335": {
+      "packs": 9,
+      "retail": 0
+    },
+    "478336": {
+      "packs": 9,
+      "retail": 0
+    },
+    "478761": {
+      "packs": 3,
+      "retail": 0
+    },
+    "478762": {
+      "packs": 3,
+      "retail": 0
+    },
+    "493997": {
+      "packs": 3,
+      "retail": 0
+    },
+    "493998": {
+      "packs": 3,
+      "retail": 0
+    },
+    "501259": {
+      "packs": 3,
+      "retail": 0
+    },
+    "501260": {
+      "packs": 3,
+      "retail": 0
+    },
+    "512813": {
+      "packs": 9,
+      "retail": 0
+    },
+    "512815": {
+      "packs": 9,
+      "retail": 0
+    },
+    "513433": {
+      "packs": 3,
+      "retail": 0
+    },
+    "513434": {
+      "packs": 3,
+      "retail": 0
+    },
+    "524330": {
+      "packs": 1,
+      "retail": 0
+    },
+    "524331": {
+      "packs": 1,
+      "retail": 0
+    },
+    "524332": {
+      "packs": 1,
+      "retail": 0
+    },
+    "527562": {
+      "packs": 6,
+      "retail": 0
+    },
+    "532845": {
+      "packs": 9,
+      "retail": 0
+    },
+    "532848": {
+      "packs": 9,
+      "retail": 0
+    },
+    "536227": {
+      "packs": 3,
+      "retail": 0
+    },
+    "536229": {
+      "packs": 3,
+      "retail": 0
+    },
+    "542096": {
+      "packs": 1,
+      "retail": 0
+    },
+    "544171": {
+      "packs": 3,
+      "retail": 0
+    },
+    "544172": {
+      "packs": 3,
+      "retail": 0
+    },
+    "546608": {
+      "packs": 1,
+      "retail": 0
+    },
+    "546609": {
+      "packs": 1,
+      "retail": 0
+    },
+    "550673": {
+      "packs": 1,
+      "retail": 0
+    },
+    "550677": {
+      "packs": 1,
+      "retail": 0
+    },
+    "552997": {
+      "packs": 1,
+      "retail": 0
+    },
+    "552999": {
+      "packs": 9,
+      "retail": 0
+    },
+    "553007": {
+      "packs": 3,
+      "retail": 0
+    },
+    "553031": {
+      "packs": 6,
+      "retail": 0
+    },
+    "557334": {
+      "packs": 3,
+      "retail": 0
+    },
+    "557337": {
+      "packs": 3,
+      "retail": 0
+    },
+    "562107": {
+      "packs": 1,
+      "retail": 0
+    },
+    "565634": {
+      "packs": 3,
+      "retail": 0
+    },
+    "565635": {
+      "packs": 3,
+      "retail": 0
+    },
+    "609716": {
+      "packs": 2,
+      "retail": 0
+    },
+    "610940": {
+      "packs": 3,
+      "retail": 0
+    },
+    "610948": {
+      "packs": 3,
+      "retail": 0
+    },
+    "616825": {
+      "packs": 1,
+      "retail": 0
+    },
+    "624681": {
+      "packs": 18,
+      "retail": 0
+    },
+    "625683": {
+      "packs": 3,
+      "retail": 0
+    },
+    "625684": {
+      "packs": 3,
+      "retail": 0
+    },
+    "641117": {
+      "packs": 1,
+      "retail": 0
+    },
+    "644279": {
+      "packs": 9,
+      "retail": 0
+    },
+    "644351": {
+      "packs": 18,
+      "retail": 0
+    },
+    "644356": {
+      "packs": 3,
+      "retail": 0
+    },
+    "644357": {
+      "packs": 3,
+      "retail": 0
+    },
+    "646039": {
+      "packs": 18,
+      "retail": 0
+    },
+    "648394": {
+      "packs": 9,
+      "retail": 0
+    },
+    "649416": {
+      "packs": 18,
+      "retail": 0
+    },
+    "649420": {
+      "packs": 18,
+      "retail": 0
+    },
+    "649421": {
+      "packs": 18,
+      "retail": 0
+    },
+    "649492": {
+      "packs": 18,
+      "retail": 0
+    },
+    "654154": {
+      "packs": 3,
+      "retail": 0
+    },
+    "654156": {
+      "packs": 3,
+      "retail": 0
+    },
+    "672393": {
+      "packs": 3,
+      "retail": 0
+    },
+    "672394": {
+      "packs": 36,
+      "retail": 0
+    },
+    "672396": {
+      "packs": 6,
+      "retail": 0
+    },
+    "672398": {
+      "packs": 1,
+      "retail": 0
+    },
+    "672401": {
+      "packs": 9,
+      "retail": 0
+    },
+    "672412": {
+      "packs": 1,
+      "retail": 0
+    },
+    "684444": {
+      "packs": 36,
+      "retail": 0
+    },
+    "684446": {
+      "packs": 1,
+      "retail": 0
+    },
+    "684448": {
+      "packs": 1,
+      "retail": 0
+    },
+    "684450": {
+      "packs": 9,
+      "retail": 0
+    },
+    "684456": {
+      "packs": 6,
+      "retail": 0
+    },
+    "684458": {
+      "packs": 3,
+      "retail": 0
+    },
+    "690691": {
+      "packs": 1,
+      "retail": 0
+    },
+    "692938": {
+      "packs": 3,
+      "retail": 0
+    },
+    "692939": {
+      "packs": 36,
+      "retail": 0
+    },
+    "692942": {
+      "packs": 6,
+      "retail": 0
+    },
+    "692944": {
+      "packs": 1,
+      "retail": 0
+    },
+    "692947": {
+      "packs": 9,
+      "retail": 0
+    },
+    "692957": {
+      "packs": 1,
+      "retail": 0
+    },
+    "696613": {
+      "packs": 1,
+      "retail": 0
+    },
+    "697502": {
+      "packs": 1,
+      "retail": 0
+    },
+    "704148": {
+      "packs": 2,
+      "retail": 0
+    },
+    "704171": {
+      "packs": 6,
+      "retail": 0
+    },
+    "712093": {
+      "packs": 3,
+      "retail": 0
+    },
+    "712094": {
+      "packs": 36,
+      "retail": 0
+    },
+    "712097": {
+      "packs": 6,
+      "retail": 0
+    },
+    "712099": {
+      "packs": 1,
+      "retail": 0
+    },
+    "712102": {
+      "packs": 9,
+      "retail": 0
+    },
+    "712112": {
+      "packs": 1,
+      "retail": 0
+    }
+  }
 }

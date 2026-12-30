@@ -125,9 +125,9 @@ struct LibraryScreen: View {
         store.catalog.items[lot.product]?.quote(lot).map { $0 * lot.count }
     }
     var filtered: [Lot] {
-        let counts = store.book.lots.reduce(into:[Int:Int]()) { $0[$1.product,default:0] += $1.count }
+        let counts = store.book.lots.filter{binder.isEmpty || $0.binder==binder}.reduce(into:[[String]:Int]()) { $0[$1.identity,default:0] += $1.count }
         return store.book.lots.filter { lot in
-            (binder.isEmpty || lot.binder == binder) && (filter != 1 || counts[lot.product,default:0] > 1) &&
+            (binder.isEmpty || lot.binder == binder) && (filter != 1 || counts[lot.identity,default:0] > 1) &&
             (search.isEmpty || store.catalog.items[lot.product]?.key.localizedCaseInsensitiveContains(search) == true)
         }.sorted { byPrice ? (total($0) ?? 0) > (total($1) ?? 0) : $0.added > $1.added }
     }
@@ -136,6 +136,7 @@ struct LibraryScreen: View {
         let lots = filtered
         List {
             if filter != 2 { overview(lots) }
+            if filter==0 && !store.book.lots.isEmpty { PortfolioHistory() }
             Picker("Show",selection:$filter) {
                 Text("Holdings").tag(0); Text("Duplicates").tag(1); Text("Sales").tag(2)
             }.pickerStyle(.segmented).listRowBackground(Color.clear).listRowInsets(EdgeInsets())
@@ -150,15 +151,19 @@ struct LibraryScreen: View {
                 }
                 ForEach(lots) { lot in
                     if let card = store.catalog.items[lot.product] {
-                        Button { editing = lot } label: {
-                            ItemRow(item:card,note:lot.info,value:total(lot).map { usd($0) } ?? "—")
+                        NavigationLink { DetailScreen(item:card,variant:lot.variant) } label: {
+                            VStack(alignment:.leading){
+                                ItemRow(item:card,note:lot.info+" · "+lot.variant,value:total(lot).map { usd($0) } ?? "—")
+                                Text("Inspect & prices").font(.caption.bold()).foregroundStyle(Color.ember)
+                            }
                         }.buttonStyle(.plain)
+                        .swipeActions(edge:.trailing){Button("Edit or sell"){editing=lot}.tint(Color.ember)}
                         .swipeActions(edge:.leading) {
                             Button { store.toggle(card) } label: { Label("Watch",systemImage:"star") }.tint(.ember)
                         }
                         .contextMenu {
                             NavigationLink { DetailScreen(item:card,variant:lot.variant) } label: { Label("View card",systemImage:"chart.xyaxis.line") }
-                            Button { editing = lot } label: { Label("Edit or sell",systemImage:"pencil") }
+                            NavigationLink { DetailScreen(item:card,variant:lot.variant) } label: { Label("Edit or sell",systemImage:"pencil") }
                         }
                     }
                 }
@@ -254,54 +259,88 @@ struct WatchScreen: View {
     }
 }
 
-struct TradeScreen: View {
-    @EnvironmentObject private var store: Store
-    @State private var give: [Item] = []
-    @State private var getItems: [Item] = []
-    @State private var outgoing = ""
-    @State private var incoming = ""
-    @State private var selecting = false
-    @State private var receiving = false
-    var difference: Int { total(give,outgoing) - total(getItems,incoming) }
-    func total(_ items: [Item], _ cash: String) -> Int { items.compactMap { $0.price }.reduce(amount(cash) ?? 0,+) }
-    var incomplete: Bool {
-        (give + getItems).contains { $0.price == nil } || [outgoing,incoming].contains { !$0.isEmpty && amount($0) == nil }
-    }
-    var body: some View {
-        List {
-            Section {
-                Text(incomplete ? "Check missing prices and cash" : difference == 0 ? "Even trade" :
-                        usd(abs(difference)) + (difference > 0 ? " in their favor" : " in your favor")).font(.headline)
-                Text("Based on current raw or sealed prices. Your holdings stay unchanged.").font(.caption).foregroundStyle(.secondary)
-            }
-            side($give,cash:$outgoing,receive:false)
-            side($getItems,cash:$incoming,receive:true)
-            if !incomplete {
-                ShareLink(item:summary(give,outgoing,"Giving") + "\n\n" + summary(getItems,incoming,"Receiving")) { Label("Share proposal",systemImage:"square.and.arrow.up") }
-            }
-        }
-        .navigationTitle("Trade desk")
-        .sheet(isPresented:$selecting) {
-            NavigationStack {
-                Finder { item in
-                    if receiving { getItems.append(item) } else { give.append(item) }
-                    selecting = false
+
+extension Lot {
+    var identity:[String] {[String(product),variant,condition,grade.trimmingCharacters(in:.whitespacesAndNewlines).uppercased()]}
+}
+struct TradeScreen:View {
+    @EnvironmentObject private var store:Store
+    var body:some View {
+        List{
+            NavigationLink {AccountScreen()} label:{Label(store.onlineBook==nil ? "Sign in to trade" : "Friends, sharing & offers",systemImage:"person.2")}
+            if let snap=store.onlineBook{
+                Section("New offer"){
+                    let contacts=snap.friends.filter{$0.status=="friends"}
+                    if contacts.isEmpty{Text("Add a friend by code and share your binder to send an offer.")}
+                    ForEach(contacts){f in
+                        NavigationLink {FriendBinder(code:f.code)} label:{LabeledContent(f.code,value:"\(f.cards.count) shared")}
+                    }
+                }
+                Section("Offers"){
+                    if snap.trades.isEmpty{Text("No offers yet.")}
+                    ForEach(snap.trades){offer in
+                        NavigationLink {AccountScreen()} label:{
+                            VStack(alignment:.leading,spacing:6){
+                                Text(offer.code+" · "+offer.stage.capitalized).bold()
+                                Text((offer.outgoing ? "Sent" : "Received")+" · \(offer.giving?.count ?? 1) for \(offer.receiving?.count ?? 1)").font(.caption)
+                            }
+                        }
+                    }
                 }
             }
+        }.navigationTitle("Trade desk").refreshable{await store.syncAccount()}
+    }
+}
+struct PortfolioMark:Codable,Equatable {
+    var day:String
+    var raw=0,graded=0,sealed=0,missing=0
+    func value(_ mode:Int)->Int{
+        switch mode{case 1:return raw;case 2:return graded;case 3:return sealed;default:return raw+graded+sealed}
+    }
+}
+struct PortfolioHistory:View {
+    @EnvironmentObject private var store:Store
+    @State private var mode=0
+    @State private var local:[PortfolioMark]=[]
+    private let guestKey="portfolio.history.v1"
+    private var today:PortfolioMark {
+        var mark=PortfolioMark(day:Catalog.dayFormatter().string(from:Date()))
+        for lot in store.book.lots {
+            guard let item=store.catalog.items[lot.product],let price=item.quote(lot) else{mark.missing+=lot.count;continue}
+            if lot.condition=="Graded"{mark.graded+=price*lot.count}
+            else if item.type == .sealed{mark.sealed+=price*lot.count}
+            else{mark.raw+=price*lot.count}
+        }
+        return mark
+    }
+    private func save(_ mark:PortfolioMark)async{
+        guard !store.catalog.items.isEmpty,!store.syncing else{return}
+        if let snap=store.onlineBook{
+            guard snap.pending==nil,snap.marks?.last != mark,store.conflict==nil else{return}
+            await store.syncAccount("mark",["rev":snap.rev,"raw":mark.raw,"sealed":mark.sealed,"graded":mark.graded,"missing":mark.missing])
+        }else if store.member==nil{
+            let old=(try? JSONDecoder().decode([PortfolioMark].self,from:UserDefaults.standard.data(forKey:guestKey) ?? Data())) ?? []
+            local=Array((old.filter{$0.day<mark.day}+[mark]).suffix(730))
+            UserDefaults.standard.set(try? JSONEncoder().encode(local),forKey:guestKey)
         }
     }
-
-    func summary(_ items: [Item], _ cash: String, _ name: String) -> String {
-        let lines = items.map { $0.name + " · " + $0.caption + " · " + usd($0.price) }
-        return ([name + " · " + usd(total(items,cash))] + lines + ["Cash " + usd(amount(cash) ?? 0)]).joined(separator:"\n")
-    }
-
-    func side(_ items: Binding<[Item]>,cash: Binding<String>,receive: Bool) -> some View {
-        Section((receive ? "You get · " : "You give · ") + usd(total(items.wrappedValue,cash.wrappedValue))) {
-            ForEach(Array(items.wrappedValue.enumerated()),id:\.offset) { _,item in ItemRow(item:item) }
-                .onDelete { items.wrappedValue.remove(atOffsets:$0) }
-            Button("Add product") { receiving = receive; selecting = true }
-            TextField("Cash ($)",text:cash).keyboardType(.decimalPad)
+    var body:some View{
+        let mark=today
+        let past=store.onlineBook?.marks ?? (store.member==nil ? local : [])
+        let f=Catalog.dayFormatter()
+        let line:[Sample]=(past.filter{$0.day<mark.day}+[mark]).compactMap{m in
+            guard let date=f.date(from:m.day) else{return nil}
+            return Sample(date:date,cents:m.value(mode))
+        }
+        return VStack(alignment:.leading,spacing:12){
+            Text("All binders · "+usd(mark.value(mode))).font(.headline)
+            Picker("Value",selection:$mode){
+                Text("Total").tag(0);Text("Raw").tag(1);Text("Graded").tag(2);Text("Sealed").tag(3)
+            }.pickerStyle(.segmented)
+            HistoryChart(data:line).id(mode)
+            Text("Daily snapshots when viewed. Graded copies use your saved estimates. \(mark.missing) unpriced copies excluded.").font(.caption).foregroundStyle(.secondary)
+        }.task(id:"\(mark.day)-\(mark.raw)-\(mark.sealed)-\(mark.graded)-\(mark.missing)-\(store.onlineBook?.code ?? "guest")-\(store.onlineBook?.rev ?? 0)"){
+            await save(mark)
         }
     }
 }

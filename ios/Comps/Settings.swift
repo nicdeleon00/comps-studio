@@ -32,7 +32,6 @@ struct SettingsScreen: View {
                     LabeledContent("Products",value:store.catalog.items.count.formatted())
                     LabeledContent("Feed date",value:store.catalog.timestamp.formatted(date:.abbreviated,time:.shortened))
                     if store.working { ProgressView() }
-                    else { Button("Refresh catalog") { Task { await store.refresh() } } }
                     if let source = URL(string:"https://openapi.tcgtracking.com/") {
                         Link("Open TCG API",destination:source)
                     }

@@ -108,8 +108,10 @@ struct AccountScreen:View {
     @ViewBuilder func proposals(_ snap:MemberLibrary)->some View {
         ForEach(snap.trades){offer in
             Section(offer.code+" · "+offer.stage){
-                card(offer.outgoing ? offer.give : offer.take,"Give")
-                card(offer.outgoing ? offer.take : offer.give,"Receive")
+                let giving=offer.giving ?? [offer.give]
+                let receiving=offer.receiving ?? [offer.take]
+                ForEach(offer.outgoing ? giving : receiving){c in card(c,"Give")}
+                ForEach(offer.outgoing ? receiving : giving){c in card(c,"Receive")}
                 if offer.stage=="proposed" && !offer.outgoing {Button("Accept proposal"){run("accept",["id":offer.id])}}
                 if offer.stage=="accepted" {
                     if offer.confirmed {Text("Waiting for friend")}
@@ -127,55 +129,86 @@ struct AccountScreen:View {
                 Art(item:item).frame(width:42)
                 VStack(alignment:.leading){Text(word+" · "+item.name);Text(item.caption+" · "+c.summary).font(.caption)}
                 Spacer()
-                Text(usd(item.variants.first{$0.id==c.variant}?.market)).monospacedDigit()
+                Text(usd(c.tradePrice(item))).monospacedDigit()
             }
         }else{Text("Unknown product").foregroundStyle(.red)}
     }
 }
 
+
+extension PublicCard {
+    func tradePrice(_ item:Item)->Int? {
+        guard condition != "Graded",let v=item.variants.first(where:{$0.id==variant}) else{return nil}
+        return ["NM","Sealed"].contains(condition) ? v.market : v.conditions[condition]
+    }
+}
 struct FriendBinder:View {
     @EnvironmentObject private var store:Store
     let code:String
-    @State private var give=""
-    @State private var take=""
+    @State private var give=Set<String>()
+    @State private var take=Set<String>()
+    @State private var receive=false
+    @State private var query=""
+    @State private var sent=false
+    private func price(_ cards:[PublicCard],_ ids:Set<String>)->Int? {
+        let values=cards.filter{ids.contains($0.id)}.compactMap{c in store.catalog.items[c.product].flatMap{c.tradePrice($0)}}
+        return values.count==ids.count ? values.reduce(0,+) : nil
+    }
+    private func choices(_ cards:[PublicCard],_ selection:Binding<Set<String>>)->some View{
+        let matches=cards.filter{c in query.isEmpty || store.catalog.items[c.product]?.key.localizedCaseInsensitiveContains(query)==true || c.summary.localizedCaseInsensitiveContains(query)}
+        return Section {
+            if matches.isEmpty{Text(cards.isEmpty ? "No shared cards. Check binder sharing in Account & friends." : "No matches.")}
+            ForEach(matches){c in
+                if let item=store.catalog.items[c.product] {
+                    let active=selection.wrappedValue.contains(c.id)
+                    Button {
+                        var next=selection.wrappedValue
+                        if active {next.remove(c.id)} else if next.count<20 {next.insert(c.id)}
+                        selection.wrappedValue=next
+                        sent=false
+                    } label:{
+                        HStack {
+                            ItemRow(item:item,note:c.summary,value:usd(c.tradePrice(item)))
+                            Image(systemName:active ? "checkmark.circle.fill" : "circle").foregroundStyle(active ? Color.ember : Color.secondary)
+                        }
+                    }.buttonStyle(.plain)
+                }
+            }
+        } header:{Text("Shared holdings · one copy per selection")}
+    }
     var body:some View {
         List {
             if let snap=store.onlineBook,let friend=snap.friends.first(where:{$0.code==code && $0.status=="friends"}){
-                let mine=snap.book.lots.filter{snap.shared.contains($0.binder)}
-                Section("Choose one card to receive"){
-                    ForEach(friend.cards){card in
-                        if let item=store.catalog.items[card.product]{
-                            Button {take=card.id} label:{
-                                HStack {
-                                    Art(item:item).frame(width:46)
-                                    VStack(alignment:.leading){
-                                        Text(item.name)
-                                        Text(item.caption+" · "+card.summary).font(.caption)
-                                        Text(usd(item.variants.first{$0.id==card.variant}?.market))
-                                    }
-                                    if take==card.id {Image(systemName:"checkmark.circle.fill")}
-                                }
-                            }.buttonStyle(.plain)
-                        }
-                    }
+                let mine=snap.book.lots.filter{snap.shared.contains($0.binder) && $0.count>0}.map{
+                    PublicCard(id:$0.id,product:$0.product,variant:$0.variant,binder:$0.binder,condition:$0.condition,grade:$0.grade)
                 }
-                Section("Offer one of your shared cards"){
-                    Picker("Give",selection:$give){
-                        Text("Select").tag("")
-                        ForEach(mine){lot in
-                            if let card=store.catalog.items[lot.product]{
-                                Text(card.name+" · "+lot.variant+" · "+lot.info+" · "+usd(card.variants.first{$0.id==lot.variant}?.market)).tag(lot.id)
+                Section{
+                    LabeledContent("You give · \(give.count)",value:usd(price(mine,give)))
+                    LabeledContent("You receive · \(take.count)",value:usd(price(friend.cards,take)))
+                    if let a=price(mine,give),let b=price(friend.cards,take),!give.isEmpty,!take.isEmpty {
+                        Text(a==b ? "Even trade" : usd(abs(a-b))+(a>b ? " more going out" : " more coming in")).font(.headline)
+                    }
+                    if !give.isEmpty || !take.isEmpty {
+                        ForEach(mine.filter{give.contains($0.id)}){c in Text("− "+(store.catalog.items[c.product]?.name ?? c.id)+" · "+c.summary).font(.caption)}
+                        ForEach(friend.cards.filter{take.contains($0.id)}){c in Text("+ "+(store.catalog.items[c.product]?.name ?? c.id)+" · "+c.summary).font(.caption)}
+                    }
+                    Button("Send offer to "+code) {
+                        let op=UUID().uuidString
+                        let args:[String:Any]=["code":code,"giving":give.sorted(),"receiving":take.sorted(),"op":op]
+                        Task {
+                            await store.syncAccount("propose",args)
+                            if store.onlineBook?.trades.contains(where:{$0.id.lowercased()==op.lowercased()})==true {
+                                give=[];take=[];sent=true
                             }
                         }
-                    }
-                    Button("Send proposal"){
-                        let args=["code":code,"give":give,"take":take,"op":UUID().uuidString]
-                        Task {await store.syncAccount("propose",args)}
-                        give="";take=""
-                    }.disabled(take.isEmpty || give.isEmpty || store.syncing || snap.pending != nil)
+                    }.disabled(give.isEmpty || take.isEmpty || store.syncing || snap.pending != nil || store.conflict != nil)
+                    if sent {Text("Offer sent").foregroundStyle(Color.gain)}
+                    if !store.cloudMessage.isEmpty {Text(store.cloudMessage)}
                 }
-                if !store.cloudMessage.isEmpty {Text(store.cloudMessage)}
-            } else {Text("Binder unavailable")}
-        }.navigationTitle(code)
+                Picker("Choose a side",selection:$receive){Text("You give").tag(false);Text("You receive").tag(true)}
+                    .pickerStyle(.segmented).onChange(of:receive){query=""}
+                if receive {choices(friend.cards,$take)}else{choices(mine,$give)}
+            }else{Text("Binder unavailable")}
+        }.navigationTitle("Build offer").searchable(text:$query,prompt:"Search shared cards")
     }
 }

@@ -48,7 +48,8 @@ struct HistoryChart: View {
                 .animation(reduced ? nil : .easeInOut(duration:0.18),value:period)
                 Text("Prices before Dec 18, 2026 use an earlier feed.").font(.caption2).foregroundStyle(.secondary)
             } else {
-                Text("No history available for this period.").foregroundStyle(.secondary)
+                if let point=line.first {Text(Catalog.dayFormatter().string(from:point.date)+" · "+usd(point.cents)+" · First observation").font(.caption)}
+                else {Text("No history available for this period.").foregroundStyle(.secondary)}
             }
         }
     }
@@ -106,7 +107,8 @@ struct DetailScreen: View {
                 }
                 if store.book.watch[String(item.id)] != nil { targetEditor }
                 if waiting && history.isEmpty { ProgressView("Loading prices") }
-                else { HistoryChart(data:history).id(key) }
+                else if item.type == .sealed {HistoryChart(data:history).id(key)}
+                else {PriceComparison(raw:history,price:run.market,grade:store.catalog.guide.grades[String(item.id)]).id(key)}
                 if offline { Text("Offline. Showing saved data when available.").font(.caption).foregroundStyle(.secondary) }
                 if !run.conditions.isEmpty {
                     Divider()
@@ -188,7 +190,7 @@ struct ZoomSheet: View {
     let item: Item
     let printing: String
     @State private var tilt = CGSize.zero
-    private var still:Bool {store.book.still ?? false}
+    private var still:Bool {reduced}
     @State private var scale: CGFloat = 1
     @State private var storedScale: CGFloat = 1
     @State private var pan = CGSize.zero
@@ -263,8 +265,6 @@ struct ZoomSheet: View {
                     .position(x:box.size.width/2,y:box.size.height/2)
             }.clipped()
             HStack {
-                Button(still || reduced ? "Still" : "Tilt",systemImage:"sun.max") { let next = !still; store.change { $0.still=next }; tilt = .zero }
-                    .disabled(reduced || scale > 1)
                 Spacer()
                 Text(scale > 1 ? "Drag to inspect" : "Pinch to zoom").font(.caption).foregroundStyle(.secondary)
                 Spacer()
@@ -277,7 +277,18 @@ struct ZoomSheet: View {
 
 
 struct GuideData:Decodable {
+    struct Observation:Decodable {
+        let day:String
+        let nine,ten:Double
+        init(from decoder:Decoder)throws {
+            var a=try decoder.unkeyedContainer()
+            day=try a.decode(String.self)
+            nine=try a.decode(Double.self)
+            ten=try a.decode(Double.self)
+        }
+    }
     struct Grade:Decodable {
+        let history:[Observation]?
         let nine,ten:Double
         let gems,total:Int
         let date,url:String
@@ -294,6 +305,9 @@ struct GuideData:Decodable {
         return nil
     }
     struct Format:Decodable {let packs,retail:Int}
+    var slots:[String:[String:Double]]?=nil
+    var extraPacks:[String:Format]?=nil
+    var partial:[String]?=nil
     let grades:[String:Grade]
     let rates:[String:[Int]]
     let packs:[String:Format]
@@ -336,8 +350,16 @@ private struct PackMath {
             slots["Common"]=4;slots["Uncommon"]=3
             slots["Rare"]=1-(slots["Double Rare"] ?? 0)-(slots["Ultra Rare"] ?? 0)
         }
+        if let supplied=config.slots?[sid]{slots=supplied}
         let eligible=cards.filter{!$0.name.contains(" Ball Pattern)") && $0.variants.first?.id != "reverseHolofoil"}
-        let grouped=Dictionary(grouping:eligible,by:{$0.rarity})
+        let grouped=Dictionary(grouping:eligible){ item -> String in
+            if item.rarity=="Ultra Rare" && (slots["Pokémon V"] != nil || slots["VMAX"] != nil) {
+                if item.name.hasSuffix(" V"){return "Pokémon V"}
+                if item.name.hasSuffix(" VMAX"){return "VMAX"}
+                if item.name.hasSuffix("(Full Art)"){return "Full art"}
+            }
+            return item.rarity
+        }
         var value=0.0
         var unknown=cards.count-eligible.count
         var rows:[(Double,Double,Int)]=[]
@@ -360,32 +382,60 @@ private struct PackMath {
         }
         var list:[Option]=[]
         for item in all where item.type == .sealed {
-            guard let f=config.packs[String(item.id)] else{continue}
+            guard !item.name.lowercased().contains("code card"),let f=config.packs[String(item.id)] ?? config.extraPacks?[String(item.id)],(1...144).contains(f.packs) else{continue}
             let cost=retail && config.printStatus(sid)==nil ? f.retail : (item.price ?? 0)
             guard cost>0 else{continue}
             let result=expected(f.packs)
             list.append(Option(item:item,price:cost,n:f.packs,ev:value*Double(f.packs),savings:result.0,unique:result.1))
         }
-        if let price=custom,price>0,!r.isEmpty,let cover=cards.first {
+        if let price=custom,price>0,!slots.isEmpty,let cover=cards.first {
             let result=expected(count)
             list.append(Option(item:cover,price:price,n:count,ev:value*Double(count),savings:result.0,unique:result.1))
         }
         options=list.sorted{$0.ratio>$1.ratio}
         var best=base,description="Buy singles"
-        for offer in list {
-            for qty in 1...(144/offer.n) {
-                let total=qty*offer.price+base-Int(expected(qty*offer.n).0.rounded())
-                if total<best {
-                    best=total
-                    description="\(qty) × "+(offer.item.type == .sealed ? offer.item.name : "your offer")+" + singles"
-                }
+        var cost=Array(repeating:Int.max,count:145)
+        var last=[Int:Int]()
+        cost[0]=0
+        for n in 1...144 {
+            for (i,o) in list.enumerated() where o.n<=n && cost[n-o.n] != Int.max {
+                let candidate=cost[n-o.n]+o.price
+                if candidate<cost[n]{cost[n]=candidate;last[n]=i}
             }
+            if cost[n]==Int.max {continue}
+            let rest=base-Int(expected(n).0.rounded())
+            guard cost[n]+rest<best else{continue}
+            best=cost[n]+rest
+            var k=n,counts=[Int:Int]()
+            while let i=last[k]{counts[i,default:0]+=1;k-=list[i].n}
+            let order=counts.keys.sorted{list[$0].price*list[$1].n<list[$1].price*list[$0].n}
+            var steps=[String]()
+            for i in order{
+                let option=list[i],qty=counts[i] ?? 0
+                let name=option.item.type == .sealed ? option.item.name : "Your offer"
+                steps.append("\(qty) × \(name) · "+usd(qty*option.price))
+            }
+            steps.append("Recheck pulls, then singles · ~"+usd(rest))
+            description=steps.joined(separator:"\n")
         }
         budget=best;plan=need.isEmpty ? "Set complete" : description
     }
 }
 #if DEBUG
 func verifyPlanner(_ catalog:Catalog,book:Book) {
+    precondition((GuideData.shared.slots?.count ?? 0)>100)
+    if let item=catalog.items[517045]{
+        var first=Lot(item)
+        let second=first
+        first.grade="PSA 9";first.condition="Graded"
+        precondition(first.identity != second.identity)
+        let url=MassEntry.url([item])?.absoluteString ?? ""
+        precondition(url.contains("c=1-517045") && url.contains("productline=Pokemon"))
+    }else{preconditionFailure("Missing control card")}
+    let mark=PortfolioMark(day:"2026-12-30",raw:100,graded:200,sealed:400)
+    precondition(mark.value(0)==700 && mark.value(2)==200)
+    precondition(PackMath(catalog,book,"24326",false).options.allSatisfy{!$0.item.name.hasPrefix("Code Card")})
+    precondition(!PackMath(catalog,book,"2848",false).options.isEmpty)
     let result=PackMath(catalog,book,"23237",false)
     precondition(result.options.contains{$0.n==16} && result.options.contains{$0.n==9})
     precondition(catalog.guide.grades.count>=167 && catalog.guide.printStatus("604")=="Out of print")
@@ -400,6 +450,13 @@ struct BuyingGuide:View {
     @State private var retail=false
     @State private var grade=false
     @State private var query=""
+    private var bestOffers:[PackMath.Option] {
+        let catalog=store.catalog
+        let ids=catalog.guide.slots?.keys.map{$0} ?? Array(catalog.guide.rates.keys)
+        return ids.filter{!retail || catalog.guide.printStatus($0)==nil}
+            .compactMap{PackMath(catalog,store.book,$0,retail).options.first}
+            .sorted{$0.ratio>$1.ratio}
+    }
     private var gradedItems:[Item] {
         let data=store.catalog.guide.grades
         let tokens=simplified(query).split(separator:" ").map(String.init)
@@ -413,6 +470,7 @@ struct BuyingGuide:View {
     }
     var body:some View {
         List {
+            NavigationLink {SetsScreen(planning:true)} label:{Label("Finish a set",systemImage:"square.grid.3x3")}
             Picker("Analysis",selection:$grade){
                 Text("Open packs").tag(false);Text("Grade cards").tag(true)
             }.pickerStyle(.segmented)
@@ -444,7 +502,7 @@ struct BuyingGuide:View {
                 Text("Open any card to enter your own graded sales.").font(.footnote)
             } else {
                 Toggle("Use reference MSRP",isOn:$retail)
-                let picks=store.catalog.guide.rates.keys.filter{ !retail || store.catalog.guide.printStatus($0)==nil }.compactMap{PackMath(store.catalog,store.book,$0,retail).options.first}.sorted{$0.ratio>$1.ratio}
+                let picks=bestOffers
                 Section("Best modeled return per set") {
                     ForEach(picks) { pick in
                         NavigationLink { SetPlan(setID:pick.item.setID,retail:retail) } label:{
@@ -452,6 +510,7 @@ struct BuyingGuide:View {
                                 VStack(alignment:.leading,spacing:4) {
                                     Text(pick.item.set).bold()
                                     Text(pick.item.name).font(.caption)
+                                    if store.catalog.guide.partial?.contains(pick.item.setID)==true{Text("Partial odds").font(.caption2).foregroundStyle(.secondary)}
                                     if let status=store.catalog.guide.printStatus(pick.item.setID){Text(status).font(.caption2).foregroundStyle(.secondary)}
                                     Text(usd(Int(pick.ev.rounded()))+" expected · "+usd(pick.price)+" cost").font(.caption).foregroundStyle(.secondary)
                                 }
@@ -474,10 +533,14 @@ struct SetPlan:View {
     @EnvironmentObject private var store:Store
     var body:some View {
         let guide=store.catalog.guide
-        let model=PackMath(store.catalog,store.book,setID,retail,amount(custom),customCount)
+        let model=PackMath(store.catalog,store.book,setID,retail && guide.rates[setID] != nil,amount(custom),customCount)
         List {
             Section("Your collection · \(model.remaining.count) missing"){
-                Text(model.plan).font(.title3.bold())
+                if let card=model.remaining.max(by:{($0.price ?? 0)<($1.price ?? 0)}){
+                    NavigationLink {DetailScreen(item:card)} label:{ItemRow(item:card,note:"Highest priced missing card",value:usd(card.price))}
+                }
+                Text(model.plan).font(.headline).lineSpacing(5)
+                if guide.partial?.contains(setID)==true{Text("Partial pull data. Unmodeled hits receive no credit.").font(.caption)}
                 LabeledContent("Estimated total",value:usd(model.budget))
                 LabeledContent("Singles only",value:usd(model.singles))
                 let unpriced=model.remaining.filter{$0.price==nil}.count
@@ -496,7 +559,7 @@ struct SetPlan:View {
                     }
                     }
                 } else if guide.rates[setID] != nil {Toggle("Use reference MSRP",isOn:$retail)}
-                if guide.rates[setID] != nil {
+                if guide.slots?[setID] != nil {
                 TextField("Your offer ($)",text:$custom).keyboardType(.decimalPad)
                 Stepper("Packs in offer · "+String(customCount),value:$customCount,in:1...144)
                 }
@@ -509,14 +572,22 @@ struct SetPlan:View {
                 }
                 if model.options.isEmpty {Text("No verified pack model for this set or price. Only priced singles are compared.")}
             }
-            if guide.rates[setID] != nil { Section("Model notes"){
-                Text("Compares up to 144 packs of one format plus missing singles. Equal odds within rarity, independent packs, 4 common and 3 uncommon slots, approximate rare slot. Excludes reverse slots, bonuses, duplicate resale and fees. \(model.excluded) cards outside modeled rarities. MSRP is a reference, not availability.").font(.footnote)
+            if let weights=guide.slots?[setID] { Section("Model notes"){
+                ForEach(weights.keys.sorted(),id:\.self){tier in
+                    let weight=weights[tier] ?? 0
+                    if weight>0 { LabeledContent(tier,value:weight>=1 ? "\(Int(weight)) slots" : String(format:"1 in %.1f",1/weight)) }
+                }
+                Link("English estimates · Pullnomics",destination:URL(string:"https://pullnomics.com/guides/pokemon-tcg-pull-rates-by-set")!)
+                Link("Pack structure · Bulbapedia",destination:URL(string:"https://bulbapedia.bulbagarden.net/wiki/Pull_ratio")!)
+                if weights["Art Rare"] != nil {Link("Japanese box estimates · Woopr",destination:URL(string:"https://wooprtcg.com.au/guides/japanese-pokemon-pull-rates-box-guarantees")!)}
+                Text("Compares up to 144 packs across mixed formats plus missing singles. Equal odds within rarity, independent packs, approximate slots as listed. Excludes reverse slots, bonuses, duplicate resale and fees. \(model.excluded) cards outside modeled rarities. MSRP is a reference, not availability.").font(.footnote)
                 Link("Pull rates · TCG Rate",destination:URL(string:"https://tcgrate.com/pokemon/pull-rates/")!)
             }
             }
             Section("Missing singles"){
+                if !model.remaining.isEmpty {MassEntry(items:model.remaining)}
                 ForEach(model.remaining.sorted{($0.price ?? 0)>($1.price ?? 0)}){ item in
-                    NavigationLink { DetailScreen(item:item) } label:{LabeledContent(item.name+" "+item.number,value:usd(item.price))}
+                    NavigationLink { DetailScreen(item:item) } label:{ItemRow(item:item,note:item.number,value:usd(item.price))}
                 }
             }
         }.navigationTitle("Finish the set")
@@ -526,6 +597,7 @@ struct GradePlan:View {
     @EnvironmentObject private var store:Store
     let item:Item
     let raw:Int?
+    @State private var rawInput=""
     @State private var nine=""
     @State private var ten=""
     @State private var gem=""
@@ -542,6 +614,7 @@ struct GradePlan:View {
             Section{
                 HStack{Art(item:item).frame(width:68,height:96);VStack(alignment:.leading){Text(item.name).bold();Text(item.caption).font(.caption);Text(usd(raw)+" raw")}}
                 if let snap {
+                    GradeBars(raw:amount(rawInput),nine:amount(nine),ten:amount(ten),rate:Double(snap.gems)/Double(snap.total))
                     if snap.provider=="PokeInvest" {
                         Link("Prices by PokeInvest",destination:URL(string:"https://www.pokeinvest.io")!)
                         Text("Checked \(snap.date) · population \(snap.popDate ?? "undated")").font(.caption)
@@ -555,12 +628,13 @@ struct GradePlan:View {
                 else {Text("Enter recent comparable sales and a gem estimate.").font(.footnote)}
             }
             Section("Your assumptions"){
+                field("Raw ($)",$rawInput)
                 field("PSA 9 ($)",$nine);field("PSA 10 ($)",$ten);field("Gem rate (%)",$gem)
                 field("Below 9 chance (%)",$below);field("Below 9 sale ($)",$low)
                 field("Grading + shipping ($)",$cost);field("Selling fee (%)",$fee)
             }
             Section("Compared with selling raw"){
-                if let raw,let a=amount(nine),let b=amount(ten),let c=amount(cost),let l=amount(low),
+                if let raw=amount(rawInput),raw>0,let a=amount(nine),a>0,let b=amount(ten),b>0,let c=amount(cost),let l=amount(low),
                    let g=amount(gem),let f=amount(fee),let d=amount(below),g+d<=10000,f<10000 {
                     let net=1-Double(f)/10000
                     let expected=(Double(a)*Double(10000-g-d)+Double(b)*Double(g)+Double(l)*Double(d))/10000
@@ -578,6 +652,7 @@ struct GradePlan:View {
             }
         }.navigationTitle("Grade or keep raw?")
         .onAppear{
+            if rawInput.isEmpty {rawInput=dollars(raw)}
             if low.isEmpty {low=dollars(raw)}
             if let snap,ten.isEmpty {
                 ten=String(snap.ten);nine=String(snap.nine)
@@ -585,6 +660,82 @@ struct GradePlan:View {
                 gem=String(format:"%.2f",rate)
                 if rate>85 {below=String(format:"%.2f",(100-rate)/2)}
             }
+        }
+    }
+}
+
+struct MassEntry:View {
+    let items:[Item]
+    static func url(_ group:[Item])->URL? {
+        let line=group.first?.type == .ja ? "Pokemon Japan" : "Pokemon"
+        var parts=URLComponents(string:"https://www.tcgplayer.com/massentry")
+        parts?.queryItems=[URLQueryItem(name:"c",value:group.map{"1-"+String($0.id)}.joined(separator:"||")),URLQueryItem(name:"productline",value:line)]
+        return parts?.url
+    }
+    var body:some View{
+        ForEach(Array(stride(from:0,to:items.count,by:120)),id:\.self){start in
+            let end=min(items.count,start+120)
+            if let url=Self.url(Array(items[start..<end])){
+                Link("Buy missing singles · \(start+1)–\(end)",destination:url)
+            }
+        }
+        Text("Review the prefilled TCGplayer list, condition and printing before adding to cart.").font(.caption).foregroundStyle(.secondary)
+    }
+}
+struct GradeBars:View {
+    let raw,nine,ten:Int?
+    let rate:Double
+    private func bar(_ name:String,_ value:Int?,_ color:Color)->some View {
+        let peak=max(raw ?? 0,nine ?? 0,ten ?? 0,1)
+        return HStack {
+            Text(name).frame(width:50,alignment:.leading)
+            ProgressView(value:Double(value ?? 0),total:Double(peak)).tint(color)
+            Text(usd(value)).monospacedDigit()
+        }.font(.caption.bold())
+    }
+    var body:some View{
+        VStack(alignment:.leading,spacing:12){
+            HStack {
+                ZStack{
+                    Circle().stroke(Color.secondary.opacity(0.18),lineWidth:6)
+                    Circle().trim(from:0,to:CGFloat(rate)).stroke(Color.ember,style:StrokeStyle(lineWidth:6,lineCap:.round)).rotationEffect(.degrees(-90))
+                }.frame(width:38,height:38)
+                Text(rate,format:.percent.precision(.fractionLength(1))).font(.title2.bold())
+                Text("PSA gem rate").foregroundStyle(.secondary)
+            }
+            bar("Raw",raw,.secondary)
+            bar("PSA 9",nine,.ember)
+            bar("PSA 10",ten,.gain)
+        }.padding(.vertical,6)
+    }
+}
+struct PriceComparison:View {
+    let raw:[Sample]
+    let price:Int?
+    let grade:GuideData.Grade?
+    @State private var mode=0
+    private var line:[Sample]{
+        guard mode != 0,let grade else{return raw}
+        let f=Catalog.dayFormatter()
+        let observations:[Sample]=(grade.history ?? []).compactMap{ row in
+            guard let day=f.date(from:row.day) else{return nil}
+            return Sample(date:day,cents:Int(((mode==9 ? row.nine : row.ten)*100).rounded()))
+        }
+        if observations.isEmpty,let day=f.date(from:grade.date){
+            return [Sample(date:day,cents:Int(((mode==9 ? grade.nine : grade.ten)*100).rounded()))]
+        }
+        return observations
+    }
+    var body:some View{
+        VStack(alignment:.leading,spacing:10){
+            if let grade {
+                Picker("Price series",selection:$mode){
+                    Text("Raw").tag(0);Text("PSA 9").tag(9);Text("PSA 10").tag(10)
+                }.pickerStyle(.segmented)
+                GradeBars(raw:price,nine:Int((grade.nine*100).rounded()),ten:Int((grade.ten*100).rounded()),rate:Double(grade.gems)/Double(grade.total))
+                Link("Prices by PokeInvest · "+grade.date,destination:URL(string:"https://www.pokeinvest.io")!).font(.caption)
+            }else{Text("No verified PSA pair for this card yet.").font(.caption).foregroundStyle(.secondary)}
+            HistoryChart(data:line).id(mode)
         }
     }
 }

@@ -41,6 +41,7 @@ jobs:
         run: node --max-old-space-size=4800 tools/publish.mjs
       - name: Maintain PSA medians and population coverage
         run: node tools/graded.mjs
+      - run: node tools/slots.mjs dist/feed/
       - run: node tools/pages.mjs
       - uses: actions/upload-pages-artifact@v4
         with:

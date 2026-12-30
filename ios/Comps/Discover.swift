@@ -211,6 +211,7 @@ struct DiscoverScreen: View {
 }
 
 struct SetsScreen: View {
+    var planning=false
     @EnvironmentObject private var store: Store
     @State private var search = ""
     var body: some View {
@@ -222,7 +223,7 @@ struct SetsScreen: View {
                 if let card = store.catalog.items[id], search.isEmpty || (card.set + card.code).localizedCaseInsensitiveContains(search) {
                     let ids = (store.catalog.sets[card.setID] ?? []).filter { store.catalog.items[$0]?.type != .sealed }
                     let count = ids.filter { owned.contains($0) }.count
-                    NavigationLink { SetDetail(cover:card) } label: {
+                    NavigationLink { if planning {SetPlan(setID:card.setID)} else {SetDetail(cover:card)} } label: {
                         HStack(spacing:16) {
                             Art(item:card).frame(width:47).rotationEffect(.degrees(-6))
                             VStack(alignment:.leading,spacing:6) {
@@ -241,7 +242,7 @@ struct SetsScreen: View {
                     }
                 }
             }
-        }.searchable(text:$search,prompt:"Set or abbreviation").navigationTitle("Set library")
+        }.searchable(text:$search,prompt:"Set or abbreviation").navigationTitle(planning ? "Finish a set" : "Set library")
     }
 
     private func ranked(_ owned:Set<Int>,_ pins:Set<String>) -> [Int] {
@@ -908,12 +909,17 @@ private struct StockTrend:View {
     var initial:String?=nil
     @State private var result:DGResult?
     @State private var selected=""
+    @State private var cursor:Date?
     @State private var period=1
     @State private var failed=false
     struct Point:Identifiable {
         let id:Date
         let count:Int
         let group:Int
+    }
+    private func nearest(_ points:[Point])->Point? {
+        guard let cursor else{return points.last}
+        return points.min{abs($0.id.timeIntervalSince(cursor))<abs($1.id.timeIntervalSince(cursor))}
     }
     private func series(_ item:Inventory.Product)->[Point] {
         var group=0
@@ -937,25 +943,33 @@ private struct StockTrend:View {
             if failed {Text("Couldn’t refresh store history. Pull down to retry.")}
             if let result {
                 Section("Inventory history") {
-                    Picker("Product",selection:$selected) {
-                        ForEach(result.shop.items){i in Text(i.name).tag(i.upc)}
+                    ScrollView(.horizontal,showsIndicators:false){
+                        HStack{
+                            ForEach(result.shop.items){ i in
+                                Button(i.name){selected=i.upc;cursor=nil}
+                                    .buttonStyle(.bordered).tint(i.upc==selected ? Color.ember : Color.secondary)
+                            }
+                        }
                     }
                     Picker("Range",selection:$period){
                         Text("24H").tag(1);Text("7D").tag(7);Text("14D").tag(14)
                     }.pickerStyle(.segmented)
                     if let item=result.shop.items.first(where:{$0.upc==selected}) {
                         let points=series(item)
-                        if let last=points.last {
+                        if let last=nearest(points) {
+                            Text(item.name).font(.headline)
                             Text("\(last.count) reported").font(.title.bold())
                             Text(last.id.formatted()).font(.caption).foregroundStyle(.secondary)
                             Chart(points) { p in
                                 LineMark(x:.value("Checked",p.id),y:.value("Count",p.count),series:.value("Run",p.group))
                                     .interpolationMethod(.stepEnd).foregroundStyle(Color.ember)
                                 PointMark(x:.value("Checked",p.id),y:.value("Count",p.count))
-                                    .symbolSize(16).foregroundStyle(Color.ember)
+                                    .symbolSize(p.id==last.id ? CGFloat(68) : CGFloat(10)).foregroundStyle(Color.ember)
                             }
                             .chartXScale(domain:Date().addingTimeInterval(-Double(period)*86400)...Date())
                             .chartYScale(domain:0...max(2,points.map{$0.count}.max() ?? 0))
+                            .chartXSelection(value:$cursor)
+                            .sensoryFeedback(.selection,trigger:last.id)
                             .frame(height:190)
                             DisclosureGroup("View readings"){ForEach(points.reversed()){p in HStack{Text(p.id.formatted());Spacer();Text(String(p.count)).monospacedDigit()}.font(.caption)}}
                             Text("\(points.count) checks since \(points[0].id.formatted()). Gaps over four hours are left blank.").font(.caption)

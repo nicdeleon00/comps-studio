@@ -246,6 +246,7 @@ struct Catalog {
                 if prints.isEmpty { prints = [PrintRun(id:"unpriced")] }
                 let key = [name,number,code,group,rarity,String(id)].joined(separator:" ").lowercased().replacingOccurrences(of:"é",with:"e")
                 catalog.items[id] = Item(id:id,name:name,setID:sid,set:group,code:code,number:number,rarity:rarity,type:type,variants:prints,key:key)
+                if type == .sealed && name.lowercased().hasPrefix("code card"){continue}
                 catalog.order.append(id)
                 if type == .en, let stem = number.split(separator:"/").first {
                     catalog.numbers[stem.lowercased(),default:[]].append(id)

@@ -162,7 +162,7 @@ struct Backup: FileDocument {
                 precondition(!nearby.stores.isEmpty && nearby.stores.allSatisfy{$0.distance<=25 && $0.id != 4483})
                 test.append("Near me switched away from 76134")
                 verifyPlanner(catalog,book:book)
-                test.append("Collector lab loaded graded sales, ETBs and UPCs")
+                test.append("Collector lab, pack exclusions, expanded slots, portfolio totals, duplicate keys and Mass Entry passed")
                 try StockAlerts.verifyAlerts()
                 test.append("Restock filters passed")
                 test.append(contentsOf:recognized)
