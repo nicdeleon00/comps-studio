@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Book, Lot } from './model.ts'
 import { parseBook } from './model.ts'
 
+import { pages } from './host.ts'
 const base = 'https://fnjndkycbkfbzosqqswa.supabase.co'
 const apikey = 'sb_publishable_hs7vVGS4xuL8N2teLuioGA_CH_5Teyp'
 const cacheKey = 'studio.session.1'
@@ -50,6 +51,7 @@ async function rpc(session: Session, action: string, args: object = {}): Promise
   return data
 }
 function restore(): State | undefined {
+  if (pages) return
   try {
     const raw = sessionStorage.getItem(cacheKey)
     if (raw) {

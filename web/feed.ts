@@ -1,6 +1,7 @@
 import { catalog } from './model.ts'
 import type { IndexFile, BoxFile, Deal, Point, Product, Board } from './model.ts'
-const remote = 'https://comps-studio.keenwave262144.chatgpt.site/feed/'
+import { pages, studio } from './host.ts'
+const remote = pages ? new URL('./feed/', location.href).href : studio + '/feed/'
 const api = 'https://openapi.tcgtracking.com/v1/'
 declare global {
   interface Window {
@@ -48,7 +49,7 @@ async function snapshot(
   return { files, info, offline: false }
 }
 export async function load(live: boolean, preview?: (market: ReturnType<typeof assemble>) => void) {
-  const online = live || location.hostname.endsWith('.chatgpt.site')
+  const online = pages || live || location.hostname.endsWith('.chatgpt.site')
   const url = online ? remote : './feed/'
   let result: Awaited<ReturnType<typeof snapshot>>
   try {

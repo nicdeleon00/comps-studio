@@ -142,11 +142,21 @@ type Area = {
   stores: Store[]
 }
 type ShopResult = { shop: Store; events: EventRow[] }
-const origin = ['localhost', '127.0.0.1', ''].includes(location.hostname)
-  ? 'https://comps-studio.keenwave262144.chatgpt.site'
-  : ''
+import { pages, studio } from './host.ts'
+const origin = pages || ['localhost', '127.0.0.1', ''].includes(location.hostname) ? studio : ''
 async function request<T>(path: string, signal: AbortSignal): Promise<T> {
-  const r = await fetch(origin + path, { signal, cache: 'no-store' })
+  let r: Response
+  try {
+    r = await fetch(origin + path, { signal: pages ? AbortSignal.any([signal, AbortSignal.timeout(18000)]) : signal, cache: 'no-store' })
+    if (r.status >= 500) throw Error('Store service unavailable')
+  } catch (error) {
+    if (!pages || signal.aborted) throw error
+    const store = new URL(path, studio).searchParams.get('id')
+    if (path === '/feed/stock.json') r = await fetch('./feed/stock.json', { signal })
+    else if (path.startsWith('/stock/store?') && store && /^\d+$/.test(store))
+      r = await fetch('./feed/store-' + store + '.json', { signal })
+    else throw Error('ZIP search is temporarily unavailable.')
+  }
   if (!r.ok)
     throw Error(
       r.status === 400

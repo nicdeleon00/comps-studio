@@ -7,7 +7,7 @@ const base = 'https://comps-studio.keenwave262144.chatgpt.site'
 const key = process.env.STUDIO_PUBLISH_KEY
 const local = process.argv.includes('--dry-run')
 const release = local ? '1-1' : process.env.GITHUB_RUN_ID + '-' + process.env.GITHUB_RUN_ATTEMPT
-if (!local && (!key || !/^\d+-\d+$/.test(release)))
+if (!local && ((!key && !process.argv.includes('--pages-only')) || !/^\d+-\d+$/.test(release)))
   throw Error('Use the trusted release workflow or --dry-run')
 async function api(path, body, attempts = 4) {
   for (let n = 1; n <= attempts; n++) {
@@ -30,9 +30,18 @@ async function api(path, body, attempts = 4) {
   }
 }
 const fromSeed = async (name) => JSON.parse(await readFile('public/feed/' + name + '.json'))
-const active = local ? {} : JSON.parse(await api('active'))
+const backup = process.argv.includes('--pages-only')
+const active = local || backup ? {} : JSON.parse(await api('active'))
 let state
-if (active.release) {
+if (backup) {
+  const prior = await fetch('https://nicdeleon00.github.io/comps-studio/feed/market.gz', {
+    signal: AbortSignal.timeout(60000), redirect: 'error',
+  })
+  if (!prior.ok) throw Error('No verified GitHub baseline')
+  state = JSON.parse(gunzipSync(Buffer.from(await prior.arrayBuffer())))
+  active.release = state.release
+  if (!active.release || !state.history) throw Error('Invalid GitHub baseline')
+} else if (active.release) {
   const chunks = []
   for (let i = 0; i < active.parts; i++) chunks.push(await api('state?file=state/' + i))
   state = JSON.parse(gunzipSync(Buffer.concat(chunks)))
@@ -66,6 +75,10 @@ for (const [name, value] of Object.entries({
 for (const [i, value] of shards.entries())
   await writeFile(root + '/feed/history/' + i + '.json', JSON.stringify(value))
 if (!local) {
+  const { en, ja, boxes, history, counts } = state
+  await writeFile('.pages-market.gz', gzipSync(JSON.stringify({ en, ja, boxes, history, counts, release })))
+}
+if (!local && !backup) {
   state.release = release
   const snapshot = gzipSync(JSON.stringify(state))
   const files = []

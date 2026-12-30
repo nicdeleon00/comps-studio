@@ -5,7 +5,7 @@ on:
     - cron: '17 19 * * *'
   push:
     branches: [main]
-    paths: ['web/**', 'public/**', 'tools/provider.mjs', 'tools/publish.mjs', 'index.html', 'package*.json', '.github/workflows/market.yml']
+    paths: ['web/**', 'public/**', 'tools/provider.mjs', 'tools/publish.mjs', 'tools/pages.mjs', 'index.html', 'package*.json', '.github/workflows/market.yml']
 
 permissions:
   contents: read
@@ -17,6 +17,8 @@ concurrency:
 jobs:
   publish:
     if: github.ref == 'refs/heads/main' && github.repository == 'nicdeleon00/comps-studio'
+    outputs:
+      primary: ${{ steps.studio.outcome }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -37,11 +39,40 @@ jobs:
           node tests/browser.mjs
           node tests/social.mjs
       - name: Refresh, validate, stage and publish market
+        id: studio
+        continue-on-error: true
         env:
           STUDIO_PUBLISH_KEY: ${{ secrets.STUDIO_PUBLISH_KEY }}
         run: node --max-old-space-size=4800 tools/publish.mjs
+      - name: Refresh independently from GitHub if Studio is unavailable
+        if: steps.studio.outcome == 'failure'
+        run: |
+          if [ ! -f .pages-market.gz ]; then
+            node --max-old-space-size=4800 tools/publish.mjs --pages-only
+          fi
+      - run: node tools/pages.mjs
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+          retention-days: 1
       - name: Report last successful publication
         if: always()
         run: |
           echo "### Latest public feed" >> "$GITHUB_STEP_SUMMARY"
           curl --max-time 20 -fsS https://comps-studio.keenwave262144.chatgpt.site/feed/status.json | jq . >> "$GITHUB_STEP_SUMMARY" || true
+
+  pages:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: publish
+      - name: Flag failure of the primary site even if GitHub is healthy
+        if: needs.publish.outputs.primary != 'success'
+        run: exit 1

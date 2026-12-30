@@ -41,7 +41,8 @@ import { Detail } from './Detail.tsx'
 import { Collection, Watchlist, LotForm, download } from './Collection.tsx'
 import { readCollection, signature } from './import.ts'
 
-const storage = 'comps.studio.1'
+import { pages, studio } from './host.ts'
+const storage = pages ? 'comps.studio.pages.1' : 'comps.studio.1'
 const tabs = [
   ['discover', 'Discover', Compass],
   ['collection', 'Collection', LibraryBig],
@@ -676,7 +677,13 @@ function App() {
       {overlay && (
         <Dialog name={overlay} close={() => panel(null)}>
           {overlay === 'account' ? (
-            <Accounts cloud={cloud} local={local} />
+            pages ? (
+              <section className="favControls">
+                <strong>Sign in on Comps Studio</strong>
+                <p>This public mirror keeps your collection in this browser. Open Studio for private collections, trading and store alerts.</p>
+                <a className="primary" href={studio + '/?join=1' + location.hash} rel="noreferrer">Continue to Studio</a>
+              </section>
+            ) : <Accounts cloud={cloud} local={local} />
           ) : overlay === 'settings' ? (
             <>
               <button className="secondary" onClick={() => panel('account')}>
