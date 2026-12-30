@@ -1,3 +1,4 @@
+import { pages, studio } from './host.ts'
 import { useEffect, useState } from 'react'
 import { LocateFixed, ChartNoAxesCombined, Star, Bell } from 'lucide-react'
 import { Segments, useApp } from './ui.tsx'
@@ -15,7 +16,7 @@ type Item = {
 }
 type Store = { id: number; address: string; zip: string; lat: number; lon: number; items: Item[] }
 type EventRow = { at: number; store: number; items: string[] }
-type Data = { at: number; stores: Store[]; events?: EventRow[]; startedAt?: number }
+type Data = { backup?: boolean; at: number; stores: Store[]; events?: EventRow[]; startedAt?: number }
 const central = 'America/Chicago'
 const fullDay = new Intl.DateTimeFormat('en-US', { timeZone: central, month: 'short', day: 'numeric' })
 const clock = new Intl.DateTimeFormat('en-US', { timeZone: central, hour: 'numeric', minute: '2-digit' })
@@ -141,9 +142,31 @@ type Area = {
   partial: boolean
   stores: Store[]
 }
-type ShopResult = { shop: Store; events: EventRow[] }
-import { pages, studio } from './host.ts'
+type ShopResult = { backup?: boolean; shop: Store; events: EventRow[] }
 const origin = pages || ['localhost', '127.0.0.1', ''].includes(location.hostname) ? studio : ''
+// The public core feed is read-only. Never infer a new restock from a single recovery sample.
+async function backupCounts(data: Data | ShopResult, signal: AbortSignal) {
+  data.backup = true
+  try {
+    const response = await fetch('https://fnjndkycbkfbzosqqswa.supabase.co/rest/v1/studio_dg_counts?select=at_ms,counts&id=eq.1', {
+      headers: { apikey: 'sb_publishable_hs7vVGS4xuL8N2teLuioGA_CH_5Teyp' },
+      signal: AbortSignal.any([signal, AbortSignal.timeout(6000)]),
+      credentials: 'omit', redirect: 'error', cache: 'no-store',
+    })
+    if (!response.ok) return
+    const [{ at_ms: at, counts }] = await response.json()
+    if (!Number.isSafeInteger(at) || at > Date.now() + 60000 || Date.now() - at > 3 * hour) return
+    for (const store of 'stores' in data ? data.stores : [data.shop]) {
+      for (const item of store.items) {
+        const count = counts[store.id + ':' + item.upc]
+        if (!Number.isSafeInteger(count) || count < 0 || count > 9999 || at <= (item.state?.at ?? 0)) continue
+        item.state = { at, count, floor: item.state?.floor ?? 0 }
+        if (item.history && at > (item.history.at(-1)?.[0] ?? 0)) item.history.push([at, count])
+        if ('at' in data) data.at = Math.max(data.at, at)
+      }
+    }
+  } catch { /* Keep timestamped snapshots available during an outage. */ }
+}
 async function request<T>(path: string, signal: AbortSignal): Promise<T> {
   let r: Response
   try {
@@ -156,6 +179,11 @@ async function request<T>(path: string, signal: AbortSignal): Promise<T> {
     else if (path.startsWith('/stock/store?') && store && /^\d+$/.test(store))
       r = await fetch('./feed/store-' + store + '.json', { signal })
     else throw Error('ZIP search is temporarily unavailable.')
+    if (r.ok) {
+      const data = await r.json()
+      await backupCounts(data, signal)
+      return data
+    }
   }
   if (!r.ok)
     throw Error(
@@ -211,6 +239,7 @@ function ShopDetail({
       <button className="link" onClick={back}>
         ← Local stock
       </button>
+      {result.backup && <small>Backup feed · History may have gaps.</small>}
       <p className="eyebrow">
         Dollar General · #{shop.id} · {shop.zip}
       </p>
@@ -780,6 +809,7 @@ export function Stock({ token, storeId, product }: FavoriteProps) {
               </>
             )}
       </p>
+      {data?.backup && <small>Backup feed · Check reading times. Restock history may be delayed.</small>}
       {area?.partial && <small>Showing available locations. The directory may be incomplete.</small>}
       {favorites.controls}
       {data && stores.length > 0 && (
@@ -808,7 +838,7 @@ export function Stock({ token, storeId, product }: FavoriteProps) {
       <details>
         <summary>How we spot restocks</summary>
         <p>
-          We check each store and product hourly. A rise needs two readings above the baseline. After at least
+          We check the seven default stores every 30 minutes and other tracked stores about hourly. A rise needs two readings above the baseline. After at least
           48 hours we can discount recurring counts. A gap over four hours resets confirmation. “Reported”
           means DG lists stock, even if the shelf is empty. Check before driving. Counts can overlap across
           listings.

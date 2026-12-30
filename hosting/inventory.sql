@@ -26,7 +26,7 @@ begin
    values(net.http_get(url:='https://www.dollargeneral.com/bin/omni/pickup/product/detail?store='||s||'&upc='||u,timeout_milliseconds:=18000),s,u);
  end loop;
 end $$;
-create function stock_jobs.publish() returns void language plpgsql security invoker set search_path='' as $$
+create or replace function stock_jobs.publish() returns void language plpgsql security invoker set search_path='' as $$
 declare
  r record; p jsonb; results jsonb := '{}'; t bigint:=0; k text;
 begin
@@ -37,7 +37,7 @@ begin
       and (p->>'availableStockStore') ~ '^[0-9]{1,4}$' then
      k:=r.store||':'||r.upc;
      results:=results||jsonb_build_object(k,p->'availableStockStore');
-     t:=greatest(t,floor(extract(epoch from r.sent)*1000)::bigint);
+     t:=greatest(t,floor(extract(epoch from date_trunc('minute',r.sent))*1000)::bigint);
    end if;
  end loop;
  if (select count(*) from jsonb_object_keys(results))<40 then raise exception 'Insufficient inventory coverage'; end if;
@@ -46,6 +46,6 @@ begin
  perform net.http_post(url:='https://comps-studio.keenwave262144.chatgpt.site/stock/sync',body:='{}'::jsonb,timeout_milliseconds:=20000);
 end $$;
 revoke all on all functions in schema stock_jobs from public,anon,authenticated;
-select cron.schedule('studio-dg-collect','30-36 * * * *',$job$select stock_jobs.collect(extract(minute from now() at time zone 'UTC')::int-30)$job$);
-select cron.schedule('studio-dg-publish','37,39 * * * *',$job$select stock_jobs.publish()$job$);
+select cron.schedule('studio-dg-collect','1-7,31-37 * * * *',$job$select stock_jobs.collect(extract(minute from now() at time zone 'UTC')::int % 30 - 1)$job$);
+select cron.schedule('studio-dg-publish','8,10,38,40 * * * *',$job$select stock_jobs.publish()$job$);
 select cron.schedule('studio-dg-nearby','* * * * *',$job$select net.http_post(url:='https://comps-studio.keenwave262144.chatgpt.site/stock/tick',body:='{}'::jsonb,timeout_milliseconds:=45000)$job$);

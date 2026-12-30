@@ -17,6 +17,8 @@ with zipfile.ZipFile(path) as archive:
     info = plistlib.loads(archive.read(app + 'Info.plist'))
     assert info['CFBundleIdentifier'] == 'com.comps.studio'
     assert info['CFBundleSupportedPlatforms'] == ['iPhoneOS']
+    assert 'fetch' in info.get('UIBackgroundModes', []), 'Missing background refresh'
+    assert 'com.comps.studio.restock' in info.get('BGTaskSchedulerPermittedIdentifiers', [])
     assert info['CFBundlePackageType'] == 'APPL'
     executable = app + info['CFBundleExecutable']
     assert archive.getinfo(executable).external_attr >> 16 & 0o111

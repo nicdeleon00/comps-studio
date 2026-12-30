@@ -43,3 +43,29 @@ jobs:
           }
           console.log('Verified',status.release,count,'products, deals, price history and movers')
           JS
+  mirror:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check GitHub Pages and the public stock feed
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict'
+          const root='https://nicdeleon00.github.io/comps-studio/'
+          const read=async path=>{
+            const res=await fetch(root+path,{signal:AbortSignal.timeout(30000)})
+            assert(res.ok,path)
+            return res
+          }
+          const status=await (await read('feed/status.json')).json()
+          assert(status.ok && Date.now()-status.updatedAt<36*3600000,'Mirror market is stale')
+          assert.match(await (await read('')).text(),/Comps/)
+          const snapshot=await (await read('feed/stock.json')).json()
+          assert(snapshot.stores.length>=7 && Date.now()-snapshot.at<40*3600000,'No recent backup')
+          const live=await fetch('https://comps-studio.keenwave262144.chatgpt.site/feed/stock.json',{signal:AbortSignal.timeout(20000)})
+          assert(live.ok)
+          const inventory=await live.json()
+          const fresh=inventory.stores.flatMap(s=>s.items).filter(i=>Date.now()-i.state?.at<3*3600000)
+          assert(fresh.length>=40,'Fewer than 40 recent inventory readings')
+          console.log(status.release,fresh.length,'recent stock readings')
+          JS
