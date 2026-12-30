@@ -32,8 +32,11 @@ export function plan(all:Product[],book:Book,sid:string,retail:boolean,custom?:{
     slots.Uncommon=3
     slots.Rare=1-slots['Double Rare']-slots['Ultra Rare']
   }
+  // Separate numbered variants can share a rarity with ordinary cards. Their
+  // reverse slot odds are unknown, so keep them in singles but out of the draw.
+  const eligible=cards.filter(c=>!c.name.includes(' Ball Pattern)') && c.variants[0]?.[0]!=='reverseHolofoil')
   const rows=Object.entries(slots).flatMap(([rarity,weight])=>{
-    const group=cards.filter(c=>c.rarity===rarity)
+    const group=eligible.filter(c=>c.rarity===rarity)
     if(!weight||!group.length)return []
     const missing=group.filter(c=>!owned.has(c.id))
     const chance=Math.min(1,weight/group.length)
@@ -67,5 +70,5 @@ export function plan(all:Product[],book:Book,sid:string,retail:boolean,custom?:{
   }
   if(custom)offer(0,'Your offer',custom.price,custom.packs)
   options.sort((a,b)=>b.returnRate-a.returnRate)
-  return {options,ev:Math.round(ev),singles,need,rows,best,total:cards.length,unpriced:need.filter(p=>!quote(p)).length,excluded:cards.filter(p=>!slots[p.rarity]).length}
+  return {options,ev:Math.round(ev),singles,need,rows,best,total:cards.length,unpriced:need.filter(p=>!quote(p)).length,excluded:cards.length-eligible.filter(p=>slots[p.rarity]).length}
 }

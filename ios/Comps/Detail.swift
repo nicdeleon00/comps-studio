@@ -302,7 +302,7 @@ private struct PackMath {
     let excluded:Int
     let plan:String
     let budget:Int
-    init(_ catalog:Catalog,_ book:Book,_ sid:String,_ retail:Bool,_ custom:Int?=nil) {
+    init(_ catalog:Catalog,_ book:Book,_ sid:String,_ retail:Bool,_ custom:Int?=nil,_ count:Int=1) {
         let config=catalog.guide
         let all=catalog.sets[sid,default:[]].compactMap{catalog.items[$0]}
         let cards=all.filter{$0.type != .sealed}
@@ -320,9 +320,10 @@ private struct PackMath {
             slots["Common"]=4;slots["Uncommon"]=3
             slots["Rare"]=1-(slots["Double Rare"] ?? 0)-(slots["Ultra Rare"] ?? 0)
         }
-        let grouped=Dictionary(grouping:cards,by:{$0.rarity})
+        let eligible=cards.filter{!$0.name.contains(" Ball Pattern)") && $0.variants.first?.id != "reverseHolofoil"}
+        let grouped=Dictionary(grouping:eligible,by:{$0.rarity})
         var value=0.0
-        var unknown=0
+        var unknown=cards.count-eligible.count
         var rows:[(Double,Double,Int)]=[]
         for (rarity,group) in grouped {
             guard let weight=slots[rarity] else {unknown+=group.count;continue}
@@ -350,8 +351,8 @@ private struct PackMath {
             list.append(Option(item:item,price:cost,n:f.packs,ev:value*Double(f.packs),savings:result.0,unique:result.1))
         }
         if let price=custom,price>0,!r.isEmpty,let cover=cards.first {
-            let result=expected(1)
-            list.append(Option(item:cover,price:price,n:1,ev:value,savings:result.0,unique:result.1))
+            let result=expected(count)
+            list.append(Option(item:cover,price:price,n:count,ev:value*Double(count),savings:result.0,unique:result.1))
         }
         options=list.sorted{$0.ratio>$1.ratio}
         var best=base,description="Buy singles"
@@ -360,7 +361,7 @@ private struct PackMath {
                 let total=qty*offer.price+base-Int(expected(qty*offer.n).0.rounded())
                 if total<best {
                     best=total
-                    description="\(qty) × "+(offer.item.type == .sealed ? offer.item.name : "your pack")+" + singles"
+                    description="\(qty) × "+(offer.item.type == .sealed ? offer.item.name : "your offer")+" + singles"
                 }
             }
         }
@@ -371,6 +372,8 @@ private struct PackMath {
 func verifyPlanner(_ catalog:Catalog,book:Book) {
     let result=PackMath(catalog,book,"23237",false)
     precondition(result.options.contains{$0.n==16} && result.options.contains{$0.n==9})
+    let special=PackMath(catalog,book,"24325",false)
+    precondition(special.excluded>100 && special.options.count>0)
     precondition(result.budget<=result.singles && GuideData.shared.grades["517045"] != nil)
 }
 #endif
@@ -423,9 +426,10 @@ struct SetPlan:View {
     let setID:String
     @State var retail=false
     @State private var custom=""
+    @State private var customCount=1
     @EnvironmentObject private var store:Store
     var body:some View {
-        let model=PackMath(store.catalog,store.book,setID,retail,amount(custom))
+        let model=PackMath(store.catalog,store.book,setID,retail,amount(custom),customCount)
         List {
             Section("Your collection · \(model.remaining.count) missing"){
                 Text(model.plan).font(.title3.bold())
@@ -436,10 +440,11 @@ struct SetPlan:View {
             }
             Section("Compare buying options"){
                 Toggle("Use reference MSRP",isOn:$retail)
-                TextField("Your price per loose pack ($)",text:$custom).keyboardType(.decimalPad)
+                TextField("Your offer ($)",text:$custom).keyboardType(.decimalPad)
+                Stepper("Packs in offer · "+String(customCount),value:$customCount,in:1...144)
                 ForEach(model.options){ o in
                     VStack(alignment:.leading,spacing:5){
-                        Text(o.item.type == .sealed ? o.item.name : "Your pack").bold()
+                        Text(o.item.type == .sealed ? o.item.name : "Your offer").bold()
                         Text("\(o.n) packs · \(usd(o.price)) cost · \(usd(Int(o.ev.rounded()))) expected")
                         Text(String(format:"%.1f new cards on average",o.unique)+" · "+usd(Int(o.savings.rounded()))+" in singles avoided").foregroundStyle(.secondary)
                     }.font(.subheadline)

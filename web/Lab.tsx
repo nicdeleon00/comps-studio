@@ -87,7 +87,7 @@ function SetPlanner({sid,retail,set}:{sid:string;retail:boolean;set:(v:boolean)=
       </button>)}
       <details className="labNotes"><summary>Inside a pack · {money(model.ev)} estimated</summary>
       {model.rows.map(g=><p key={g.rarity}>{g.rarity} · {g.weight>=1?g.weight+' slots':'~1 in '+(1/g.weight).toFixed(1)} · {money(Math.round(g.ev))} expected</p>)}
-      <p>{model.excluded} entries outside modeled rarity groups. These stay on the singles list.</p></details>
+      <p>{model.excluded} entries outside modeled slots. These stay on the singles list.</p></details>
     </>}
     <Reference/>
     <h3>Missing singles · {need.length}</h3>

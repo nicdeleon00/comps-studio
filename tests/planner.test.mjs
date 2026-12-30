@@ -28,3 +28,14 @@ test('Singles exclude owned copies, unopened boxes do not count as owned singles
   const single=plan(set,book,'23237',false,{price:500,packs:1}).options.find(o=>o.id===0)
   assert(a.options.find(o=>o.packs===9).newCards < 9*single.newCards)
 })
+
+test('Patterned and reverse-only products never inflate base slots',()=>{
+  const base=set.find(p=>p.rarity==='Common')
+  const special={...base,id:100,name:'Victini (Master Ball Pattern)',variants:[['holofoil',150]]}
+  const reverse={...base,id:101,name:'Victini (Friend Ball)',variants:[['reverseHolofoil',150]]}
+  const model=a=>plan(a,emptyBook(),'23237',true)
+  const mixed=model([...set,special,reverse])
+  assert.equal(mixed.ev,model(set).ev)
+  assert.equal(mixed.singles,model(set).singles+30000)
+  assert.equal(mixed.excluded,model(set).excluded+2)
+})
