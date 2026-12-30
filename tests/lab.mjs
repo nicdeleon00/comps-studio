@@ -21,6 +21,7 @@ const check=async name=>{
  }
 }
 await p.locator('.labHero').waitFor()
+assert.doesNotMatch((await p.locator('.labHero').innerText())+(await p.locator('.labRows').innerText()),/code card/i)
 await check('packs')
 await p.getByText('MSRP',{exact:true}).click()
 await p.getByText('Finish a set',{exact:true}).click()

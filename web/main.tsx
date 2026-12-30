@@ -389,10 +389,11 @@ function App() {
       })
       .catch(() => void refresh())
     const remember=()=>history.replaceState({...history.state,y:window.scrollY},'')
+    // Keep scroll events out of the browser's rate-limited History API.
     let frame=0
-    const track=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(remember)}
+    const track=()=>{clearTimeout(frame);frame=window.setTimeout(remember,120)}
     const move=()=>{
-      cancelAnimationFrame(frame)
+      clearTimeout(frame)
       legacy()
       const next=readRoute()
       if(next.startsWith('product/'))parent.current=history.state?.from||'discover'
@@ -443,6 +444,7 @@ function App() {
     window.addEventListener('keydown', onKey)
     return () => {
       window.removeEventListener('popstate',move)
+      clearTimeout(frame)
       window.removeEventListener('scroll',track)
       document.removeEventListener('click',navigate)
       window.removeEventListener('comps',move)

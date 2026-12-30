@@ -13,12 +13,13 @@ Object.assign(rates,older,{24587:[0,11,9,80,1400],24655:[4.5,12,9.5,82.5,975],24
 for(const id of japanese)rates[id]=[10]
 export const partial=(sid:string)=>!!older[sid]||japanese.has(sid)||['24722','24587'].includes(sid)
 export function format(p:Product){
+  if(/code card|digital code|online code|empty box|jumbo card|accessor|sleeves/i.test(p.name))return
   if(formats[p.id])return formats[p.id]
   if(p.type!=='sealed'||!rates[p.setID])return
   const name=p.name
   if(/case|display|center|set of|costco/i.test(name))return
   const special=['2754','17688'].includes(p.setID)
-  const count=/ Booster Pack$/.test(name)?1:/ Booster Box$/.test(name)?36:/ Booster Bundle$/.test(name)?6:/ 3[- ]Pack Blister/.test(name)?3:/ 2[- ]Pack Blister/.test(name)?2:/ Elite Trainer Box( \[.*\])?$/.test(name)&&p.setID!=='24722'?special?10:older[p.setID]?8:9:0
+  const count=/ Half Booster Box$/.test(name)?18:/ Booster Pack$/.test(name)?1:/ Booster Box$/.test(name)?36:/ Booster Bundle$/.test(name)?6:/ 3[- ]Pack Blister/.test(name)?3:/ 2[- ]Pack Blister/.test(name)?2:/ Elite Trainer Box( \[.*\])?$/.test(name)&&p.setID!=='24722'?special?10:older[p.setID]?8:9:0
   if(count)return {packs:count,retail:0}
 }
 export function printStatus(id:string) {

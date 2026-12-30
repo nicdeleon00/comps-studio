@@ -94,7 +94,7 @@ function assemble(result: Awaited<ReturnType<typeof snapshot>>) {
     )
   )
     throw Error('Missing featured product')
-  const all = Array.from(products.values())
+  const all = Array.from(products.values()).filter(p=>p.type!=='sealed'||!/^code card\b/i.test(p.name))
   if (info && !offline && 'caches' in window) {
     void caches
       .open(cacheName)

@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {grading,plan} from '../web/planner.ts'
+import {grading,plan,format} from '../web/planner.ts'
 import {catalog,emptyBook} from '../web/model.ts'
 import {readFileSync} from 'node:fs'
 const feed = n=>JSON.parse(readFileSync('public/feed/'+n+'.json'))
@@ -53,4 +53,12 @@ test('Mixed purchases minimize total expected spend including residual singles',
   assert.equal(result.best.total,optimal)
   assert.equal(result.best.mix.length,2)
   assert.equal(result.best.mix.reduce((s,m)=>s+m.item.packs*m.qty,0),result.best.packs)
+})
+
+test('Digital codes in the live sealed feed never qualify as boxes or packs',()=>{
+  const fake={...set[0],id:900987,setID:'24326',type:'sealed',variants:[['sealed',.01]]}
+  assert.equal(format({...fake,name:'Temporal Forces Half Booster Box'}).packs,18)
+  for(const name of ['Code Card - White Flare Elite Trainer Box','Code Card - White Flare Booster Pack']){
+    assert.equal(plan([{...fake,name}],emptyBook(),'24326',false).options.length,0)
+  }
 })
