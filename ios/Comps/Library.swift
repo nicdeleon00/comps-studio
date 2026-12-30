@@ -124,7 +124,7 @@ struct Backup: FileDocument {
             catalog = feed
             if let data=try? Data(contentsOf:Catalog.cache.appending(path:"grade-cache.json")),
                let guide=try? JSONDecoder().decode(GuideData.self,from:data),
-               guide.grades.count>=catalog.guide.grades.count {catalog.guide=guide}
+               guide.grades.count>=catalog.guide.grades.count,guide.slots != nil {catalog.guide=guide}
             #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("--smoke") {
                 try smokeCheck(feed)
@@ -162,7 +162,7 @@ struct Backup: FileDocument {
                 precondition(!nearby.stores.isEmpty && nearby.stores.allSatisfy{$0.distance<=25 && $0.id != 4483})
                 test.append("Near me switched away from 76134")
                 verifyPlanner(catalog,book:book)
-                test.append("Collector lab, pack exclusions, expanded slots, portfolio totals, duplicate keys and Mass Entry passed")
+                test.append("Collector lab, pack exclusions, expanded slots, portfolio totals, 2-for-1 offer, weekly PSA history, duplicate keys and Mass Entry passed")
                 try StockAlerts.verifyAlerts()
                 test.append("Restock filters passed")
                 test.append(contentsOf:recognized)
@@ -194,7 +194,7 @@ struct Backup: FileDocument {
         lastGuideCheck=Date()
         guard let data=try? await Catalog.download(Catalog.host+"guide.json"),
               let next=try? JSONDecoder().decode(GuideData.self,from:data),
-              next.grades.count>=catalog.guide.grades.count,!next.rates.isEmpty,
+              next.slots != nil, next.grades.count>=catalog.guide.grades.count,!next.rates.isEmpty,
               next.packs.values.allSatisfy({ (1...144).contains($0.packs) && $0.retail>=0 }),
               next.grades.values.allSatisfy({$0.total>0 && $0.gems>=0 && $0.gems<=$0.total}),
               next.rates.values.allSatisfy({$0.count==5 && $0.allSatisfy{$0>=0}})

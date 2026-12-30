@@ -5,7 +5,7 @@ import { ArrowUpRight, ChevronRight, Scale } from 'lucide-react'
 import { findProducts, money, quote, cents, inputMoney } from './model.ts'
 import type { Product } from './model.ts'
 import { useApp, Photo, Segments } from './ui.tsx'
-import { basic,partial,japanese,plan, grading, rates, formats, printStatus, type Grade as Row } from './planner.ts'
+import { vintage,basic,partial,japanese,plan, grading, rates, formats, printStatus, type Grade as Row } from './planner.ts'
 import './lab.css'
 
 const pct=(ratio:number)=>(ratio*100).toFixed(1)+'%'
@@ -17,6 +17,8 @@ function Reference({sid}:{sid?:string}){
     <p>MSRP uses reference prices for standard formats, without claiming availability. Use your offer for local discounts. The set plan compares every mix of available formats up to 144 packs, then fills missing cards with singles. Duplicate resale is excluded. Ownership counts one copy per catalog entry, any finish.</p>
     <a href="https://bulbapedia.bulbagarden.net/wiki/Pull_ratio" target="_blank" rel="noreferrer">Pack structure ↗</a> · <a href="https://tcgrate.com/pokemon/pull-rates/" target="_blank" rel="noreferrer">Pull rates ↗</a>
     {' · '}<a href="https://pullnomics.com/guides/pokemon-tcg-pull-rates-by-set" target="_blank" rel="noreferrer">English set data ↗</a>
+    {sid&&vintage.has(sid)&&<a href="https://www.elitefourum.com/t/wotc-chat-logs-from-feb-2000-to-nov-2000-q-a-w-employees/16872/1" target="_blank" rel="noreferrer"> · WotC foil odds ↗</a>}
+    {sid==='23599'&&<a href="https://www.kaikancards.com/en/pages/japanse-versie/sv2a" target="_blank" rel="noreferrer"> · Japanese 151 estimates ↗</a>}
     {sid&&japanese.has(sid)&&<a href="https://wooprtcg.com.au/guides/japanese-pokemon-pull-rates-box-guarantees"> · Japanese box estimates ↗</a>}
     {sid==='23237'&&<> · <a href="https://www.pokebeach.com/2023/09/scarlet-violet-151-complete-set-guide-card-images-products-demigod-packs-store-giveaways-and-more" target="_blank" rel="noreferrer">151 product details ↗</a></>}
   </details>
@@ -103,6 +105,8 @@ function SetPlanner({sid,retail,set}:{sid:string;retail:boolean;set:(v:boolean)=
       {best.mix.length>0&&<ol className="mix">{best.mix.map(({item,qty})=><li key={item.id}>{qty} × {item.name} · {money(qty*item.price)}</li>)}<li>Recheck your pulls, then buy the remaining singles · ~{money(best.remaining)}</li></ol>}
       {basic.has(sid)&&<p>Only common and uncommon slots are modeled for this set. Rare and special hits may change the cheapest choice.</p>}
       {!basic.has(sid)&&partial(sid)&&<p>Partial estimate using only the pull tiers listed below. Other hits may reduce the singles budget.</p>}
+      {vintage.has(sid)&&<p>Rare slot only, using the approximate one-in-three foil rate from Wizards. Loose vintage packs may have been weighed. First-edition listings are excluded.</p>}
+      {sid==='23599'&&<p>Japanese 151 only · Special Art Rare estimated at one per six boxes of 20 packs. Other slots are excluded.</p>}
       {japanese.has(sid)&&<p>Standard Japanese box estimate of three Art Rares in 30 packs. Sealed box pulls are correlated. Enter your own price below.</p>}
       <p>{!need.length?'Every catalog entry is represented.':!model.options.length?rates[sid]?'Enter a local pack or box price below to compare it with singles.':'Only singles are priced here. Set-specific pull odds are unverified.':best.qty?best.newCards.toFixed(1)+' expected new cards. Allow '+money(best.remaining)+' for remaining singles.':'Opening sealed products costs more on average than the missing cards they replace.'}</p>
       {model.unpriced>0&&<p>{model.unpriced} missing cards have no quote and are excluded from totals.</p>}
@@ -198,7 +202,7 @@ function SetPicker(){
     <p>Pinned sets come first, then your most complete sets.</p>
     <input aria-label="Find a set" className="labSearch" type="search" placeholder="Set name or code" value={q} onChange={e=>search(e.target.value)}/>
     {matches.slice(0,limit).map(m=><button className="labSingle" key={m.id} onClick={()=>go('lab/set/'+m.id)}>
-      <Photo p={m.art}/><span><strong>{m.pinned?'★ ':''}{m.set}</strong><small>{m.type==='en'?'EN':'JP'} · {m.code} · {japanese.has(m.id)?'Enter pack price · AR only':basic.has(m.id)?'Common & uncommon estimates':m.supported?'Packs + singles':'Singles'} {printStatus(m.id)}</small></span>
+      <Photo p={m.art}/><span><strong>{m.pinned?'★ ':''}{m.set}</strong><small>{m.type==='en'?'EN':'JP'} · {m.code} · {m.id==='23599'?'Enter pack price · SAR only':japanese.has(m.id)?'Enter pack price · AR only':basic.has(m.id)?'Common & uncommon estimates':m.supported?'Packs + singles':'Singles'} {printStatus(m.id)}</small></span>
       <span>{m.count}/{m.total}</span>
     </button>)}
     {!matches.length&&<p>No matching sets.</p>}

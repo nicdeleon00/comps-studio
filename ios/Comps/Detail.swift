@@ -46,7 +46,11 @@ struct HistoryChart: View {
                 .frame(height:175)
                 .sensoryFeedback(.selection,trigger:selected.date)
                 .animation(reduced ? nil : .easeInOut(duration:0.18),value:period)
-                Text("Prices before Dec 18, 2026 use an earlier feed.").font(.caption2).foregroundStyle(.secondary)
+                HStack{
+                    Text("Low "+usd(line.map{$0.cents}.min()))
+                    Spacer()
+                    Text("High "+usd(line.map{$0.cents}.max()))
+                }.font(.caption.monospacedDigit()).foregroundStyle(.secondary)
             } else {
                 if let point=line.first {Text(Catalog.dayFormatter().string(from:point.date)+" · "+usd(point.cents)+" · First observation").font(.caption)}
                 else {Text("No history available for this period.").foregroundStyle(.secondary)}
@@ -423,7 +427,14 @@ private struct PackMath {
 }
 #if DEBUG
 func verifyPlanner(_ catalog:Catalog,book:Book) {
-    precondition((GuideData.shared.slots?.count ?? 0)>100)
+    precondition((GuideData.shared.slots?.count ?? 0)>=124)
+    precondition((GuideData.shared.grades["517045"]?.history?.count ?? 0)>20)
+    let friend=PublicCard(id:"a",product:517045,variant:"holofoil",binder:"Test",condition:"NM",grade:"")
+    let another=PublicCard(id:"b",product:502548,variant:"normal",binder:"Test",condition:"NM",grade:"")
+    let swap=Proposal(id:"test",code:"QA",outgoing:true,stage:"accepted",confirmed:false,giving:[friend,another],receiving:[another],give:friend,take:another)
+    let bytes=try! JSONEncoder().encode(swap)
+    let decoded=try! JSONDecoder().decode(Proposal.self,from:bytes)
+    precondition(decoded.giving?.count==2 && decoded.receiving?.count==1)
     if let item=catalog.items[517045]{
         var first=Lot(item)
         let second=first
@@ -448,6 +459,7 @@ func verifyPlanner(_ catalog:Catalog,book:Book) {
 struct BuyingGuide:View {
     @EnvironmentObject private var store:Store
     @State private var retail=false
+    @State private var rank=0
     @State private var grade=false
     @State private var query=""
     private var bestOffers:[PackMath.Option] {
@@ -455,7 +467,11 @@ struct BuyingGuide:View {
         let ids=catalog.guide.slots?.keys.map{$0} ?? Array(catalog.guide.rates.keys)
         return ids.filter{!retail || catalog.guide.printStatus($0)==nil}
             .compactMap{PackMath(catalog,store.book,$0,retail).options.first}
-            .sorted{$0.ratio>$1.ratio}
+            .sorted{ a,b in
+                if rank==1 {return a.ev/Double(a.n)>b.ev/Double(b.n)}
+                if rank==2 {return a.price*b.n<b.price*a.n}
+                return a.ratio>b.ratio
+            }
     }
     private var gradedItems:[Item] {
         let data=store.catalog.guide.grades
@@ -502,6 +518,9 @@ struct BuyingGuide:View {
                 Text("Open any card to enter your own graded sales.").font(.footnote)
             } else {
                 Toggle("Use reference MSRP",isOn:$retail)
+                Picker("Sort by",selection:$rank){
+                    Text("Return").tag(0);Text("Pack value").tag(1);Text("Pack cost").tag(2)
+                }.pickerStyle(.segmented)
                 let picks=bestOffers
                 Section("Best modeled return per set") {
                     ForEach(picks) { pick in
@@ -510,6 +529,7 @@ struct BuyingGuide:View {
                                 VStack(alignment:.leading,spacing:4) {
                                     Text(pick.item.set).bold()
                                     Text(pick.item.name).font(.caption)
+                                    Text(usd(Int((Double(pick.price)/Double(pick.n)).rounded()))+" per pack · "+usd(Int((pick.ev/Double(pick.n)).rounded()))+" pull value").font(.caption.bold())
                                     if store.catalog.guide.partial?.contains(pick.item.setID)==true{Text("Partial odds").font(.caption2).foregroundStyle(.secondary)}
                                     if let status=store.catalog.guide.printStatus(pick.item.setID){Text(status).font(.caption2).foregroundStyle(.secondary)}
                                     Text(usd(Int(pick.ev.rounded()))+" expected · "+usd(pick.price)+" cost").font(.caption).foregroundStyle(.secondary)
@@ -570,17 +590,19 @@ struct SetPlan:View {
                         Text(String(format:"%.1f new cards on average",o.unique)+" · "+usd(Int(o.savings.rounded()))+" in singles avoided").foregroundStyle(.secondary)
                     }.font(.subheadline)
                 }
-                if model.options.isEmpty {Text("No verified pack model for this set or price. Only priced singles are compared.")}
+                if model.options.isEmpty {Text(guide.slots?[setID] == nil ? "Singles list only. No verified slot data for this set." : "Enter your pack or box price for a comparison.")}
             }
             if let weights=guide.slots?[setID] { Section("Model notes"){
                 ForEach(weights.keys.sorted(),id:\.self){tier in
                     let weight=weights[tier] ?? 0
                     if weight>0 { LabeledContent(tier,value:weight>=1 ? "\(Int(weight)) slots" : String(format:"1 in %.1f",1/weight)) }
                 }
+                if weights["Holo Rare"] != nil {Link("Wizards foil estimates",destination:URL(string:"https://www.elitefourum.com/t/wotc-chat-logs-from-feb-2000-to-nov-2000-q-a-w-employees/16872/1")!)}
+                if setID=="23599" {Link("Japanese 151 estimates",destination:URL(string:"https://www.kaikancards.com/en/pages/japanse-versie/sv2a")!)}
                 Link("English estimates · Pullnomics",destination:URL(string:"https://pullnomics.com/guides/pokemon-tcg-pull-rates-by-set")!)
                 Link("Pack structure · Bulbapedia",destination:URL(string:"https://bulbapedia.bulbagarden.net/wiki/Pull_ratio")!)
                 if weights["Art Rare"] != nil {Link("Japanese box estimates · Woopr",destination:URL(string:"https://wooprtcg.com.au/guides/japanese-pokemon-pull-rates-box-guarantees")!)}
-                Text("Compares up to 144 packs across mixed formats plus missing singles. Equal odds within rarity, independent packs, approximate slots as listed. Excludes reverse slots, bonuses, duplicate resale and fees. \(model.excluded) cards outside modeled rarities. MSRP is a reference, not availability.").font(.footnote)
+                Text("Compares up to 144 packs across mixed formats plus missing singles. Assumes equal odds within each listed rarity and independent packs. Excludes reverse slots, bonuses, duplicate resale and fees. \(model.excluded) cards outside modeled rarities. MSRP is a reference, not availability.").font(.footnote)
                 Link("Pull rates · TCG Rate",destination:URL(string:"https://tcgrate.com/pokemon/pull-rates/")!)
             }
             }

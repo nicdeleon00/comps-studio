@@ -11,13 +11,16 @@ export const formats:Record<string,{packs:number;retail:number}>=guide.packs
 export const rates:Record<string,number[]> = guide.rates
 // Pullnomics per-set data, Sword & Shield columns are V, VMAX, full art.
 const older:Record<string,number[]>={2701:[8,23.5,25],2754:[9,19,32],2807:[0,30,27],2848:[9,16.5,36.5],2906:[11,26.5,26],2948:[7.5,0,19],3040:[7.5,0,50.5],3118:[8.5,0,51],3170:[8.5,0,48],17688:[8,0,0]}
-export const japanese=new Set('23598 23600 23602 23603 23604 23605 23606 23607 23608 23609 23610 23611 23612 23613 23614 23615 23777 24173 24260 24310'.split(' '))
+export const japanese=new Set('23598 23600 23602 23603 23604 23605 23606 23607 23608 23609 23610 23611 23612 23613 23614 23615 23777 24173 24260 24310 24399 24400 24459 24600 24653 24711 24791 24956'.split(' '))
 Object.assign(rates,older,{23529:[0,30,12,57,118],24587:[0,11,9,80,1400],24655:[4.5,12,9.5,82.5,975],24688:[5,12,10,102.5,1315],24722:[4.5,0,5.5,20.5,0],24831:[5,12.5,10,85,1185]})
 for(const id of japanese)rates[id]=[10]
 // Standard ten-card English expansion packs. Basic slots only, no invented hits.
 export const basic=new Set('1367 1368 1369 1370 1380 1381 1382 1384 1385 1386 1387 1390 1391 1394 1399 1400 1402 1403 1405 1406 1408 1412 1413 1415 1417 1424 1430 1464 1481 1494 1509 1534 1576 1661 1701 1780 1815 1842 1863 1919 1957 2071 2178 2209 2278 2328 2377 2420 2464 2534 2585 2626 2675 2765'.split(' '))
 for(const id of basic)rates[id]=[5,3]
-export const partial=(sid:string)=>basic.has(sid)||sid==='23529'||!!older[sid]||japanese.has(sid)||['24722','24587'].includes(sid)
+export const vintage=new Set('604 605 630 635 1373 1440 1441'.split(' '))
+for(const id of vintage)rates[id]=[3]
+rates['23599']=[120]
+export const partial=(sid:string)=>vintage.has(sid)||sid==='23599'||basic.has(sid)||sid==='23529'||!!older[sid]||japanese.has(sid)||['24722','24587'].includes(sid)
 export function format(p:Product){
   if(/code card|digital code|online code|empty box|jumbo card|accessor|sleeves/i.test(p.name))return
   if(formats[p.id])return formats[p.id]
@@ -26,6 +29,7 @@ export function format(p:Product){
   if(/case|display|center|set of|costco/i.test(name))return
   const special=['2754','17688'].includes(p.setID)
   if(basic.has(p.setID)&&!/ Booster (Box|Pack)$/.test(name))return
+  if(vintage.has(p.setID)&&name.endsWith('Booster Pack [Unlimited Edition]'))return {packs:1,retail:0}
   const count=/ Half Booster Box$/.test(name)?18:/ Booster Pack$/.test(name)?1:/ Booster Box$/.test(name)?36:/ Booster Bundle$/.test(name)?6:/ 3[- ]Pack Blister/.test(name)?3:/ 2[- ]Pack Blister/.test(name)?2:/ Elite Trainer Box( \[.*\])?$/.test(name)&&p.setID!=='24722'?special?10:older[p.setID]?8:9:0
   if(count)return {packs:count,retail:0}
 }
@@ -48,7 +52,9 @@ export function weights(sid:string){
   const r=rates[sid]
   const slots:Record<string,number>={}
   if(r){
-    if(basic.has(sid)){slots.Common=5;slots.Uncommon=3}
+    if(vintage.has(sid)){slots['Holo Rare']=1/3;slots.Rare=2/3}
+    else if(sid==='23599')slots['Special Art Rare']=1/120
+    else if(basic.has(sid)){slots.Common=5;slots.Uncommon=3}
     else if(japanese.has(sid))slots['Art Rare']=.1
     else {
       const names=older[sid]?['Pokémon V','VMAX','Full art']:['Double Rare','Ultra Rare','Illustration Rare','Special Illustration Rare','Hyper Rare']

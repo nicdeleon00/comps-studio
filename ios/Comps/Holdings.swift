@@ -136,7 +136,7 @@ struct LibraryScreen: View {
         let lots = filtered
         List {
             if filter != 2 { overview(lots) }
-            if filter==0 && !store.book.lots.isEmpty { PortfolioHistory() }
+            if filter==0 && (!store.book.lots.isEmpty || store.onlineBook?.marks?.isEmpty==false) { PortfolioHistory() }
             Picker("Show",selection:$filter) {
                 Text("Holdings").tag(0); Text("Duplicates").tag(1); Text("Sales").tag(2)
             }.pickerStyle(.segmented).listRowBackground(Color.clear).listRowInsets(EdgeInsets())
@@ -149,6 +149,20 @@ struct LibraryScreen: View {
                         Text("Scan cards, add from search or switch binders.")
                     } actions: { Button("Open scanner") { store.route = 2 } }
                 }
+                if filter==1{
+                    let groups=Dictionary(grouping:lots,by:{$0.identity})
+                    let first=lots.filter{groups[$0.identity]?.first?.id==$0.id}
+                    ForEach(first){lot in
+                        if let card=store.catalog.items[lot.product],let copies=groups[lot.identity]{
+                            NavigationLink{DetailScreen(item:card,variant:lot.variant)}label:{
+                                let count=copies.reduce(0){$0+$1.count}
+                                let prices=copies.compactMap{total($0)}
+                                let amount=prices.count==copies.count ? usd(prices.reduce(0,+)) : "—"
+                                ItemRow(item:card,note:"\(count) × "+lot.variant+" · "+(lot.grade.isEmpty ? lot.condition : lot.grade),value:amount)
+                            }
+                        }
+                    }
+                }else{
                 ForEach(lots) { lot in
                     if let card = store.catalog.items[lot.product] {
                         NavigationLink { DetailScreen(item:card,variant:lot.variant) } label: {
@@ -163,11 +177,12 @@ struct LibraryScreen: View {
                         }
                         .contextMenu {
                             NavigationLink { DetailScreen(item:card,variant:lot.variant) } label: { Label("View card",systemImage:"chart.xyaxis.line") }
-                            NavigationLink { DetailScreen(item:card,variant:lot.variant) } label: { Label("Edit or sell",systemImage:"pencil") }
+                            Button {editing=lot} label: { Label("Edit or sell",systemImage:"pencil") }
                         }
                     }
                 }
             }
+        }
         }
         .navigationTitle("Collection").searchable(text:$search,prompt:"Filter your cards")
         .toolbar {
@@ -279,7 +294,7 @@ struct TradeScreen:View {
                 Section("Offers"){
                     if snap.trades.isEmpty{Text("No offers yet.")}
                     ForEach(snap.trades){offer in
-                        NavigationLink {AccountScreen()} label:{
+                        NavigationLink {TradeReceipt(offerID:offer.id)} label:{
                             VStack(alignment:.leading,spacing:6){
                                 Text(offer.code+" · "+offer.stage.capitalized).bold()
                                 Text((offer.outgoing ? "Sent" : "Received")+" · \(offer.giving?.count ?? 1) for \(offer.receiving?.count ?? 1)").font(.caption)
@@ -289,6 +304,50 @@ struct TradeScreen:View {
                 }
             }
         }.navigationTitle("Trade desk").refreshable{await store.syncAccount()}
+    }
+}
+struct TradeReceipt:View{
+    @EnvironmentObject private var store:Store
+    let offerID:String
+    @State private var confirm=false
+    private func run(_ action:String){
+        Task{await store.syncAccount(action,["id":offerID])}
+    }
+    private func side(_ title:String,_ cards:[PublicCard])->some View{
+        Section(title){
+            ForEach(cards){c in
+                if let item=store.catalog.items[c.product]{
+                    NavigationLink{DetailScreen(item:item,variant:c.variant)}label:{
+                        ItemRow(item:item,note:c.summary,value:usd(c.tradePrice(item)))
+                    }
+                }else{Text("Unknown product · "+String(c.product))}
+            }
+        }
+    }
+    var body:some View{
+        List{
+            if let snap=store.onlineBook,let t=snap.trades.first(where:{$0.id==offerID}){
+                let outgoing=t.giving ?? [t.give]
+                let incoming=t.receiving ?? [t.take]
+                LabeledContent(t.code,value:t.stage.capitalized)
+                side("You give",t.outgoing ? outgoing : incoming)
+                side("You receive",t.outgoing ? incoming : outgoing)
+                Section{
+                    if !t.outgoing && t.stage=="proposed"{Button("Accept offer"){run("accept")}}
+                    if t.stage=="accepted"{
+                        if t.confirmed{Text("Waiting for your friend")}
+                        else{Button("Confirm exchange"){confirm=true}}
+                    }
+                    if ["accepted","proposed"].contains(t.stage){
+                        Button(t.outgoing ? "Cancel offer" : "Decline offer",role:.destructive){run("cancel")}
+                    }
+                }.disabled(store.syncing || snap.pending != nil || store.conflict != nil)
+                if !store.cloudMessage.isEmpty{Text(store.cloudMessage)}
+            }else{Text("This offer is unavailable.")}
+        }.navigationTitle("Trade details")
+        .confirmationDialog("Have you exchanged these cards? Both collections change once both collectors confirm.",isPresented:$confirm,titleVisibility:.visible){
+            Button("Confirm exchange"){run("confirm")}
+        }
     }
 }
 struct PortfolioMark:Codable,Equatable {
@@ -314,7 +373,7 @@ struct PortfolioHistory:View {
         return mark
     }
     private func save(_ mark:PortfolioMark)async{
-        guard !store.catalog.items.isEmpty,!store.syncing else{return}
+        guard !store.catalog.items.isEmpty,!store.syncing,store.catalog.timestamp.timeIntervalSinceNow > -115200 else{return}
         if let snap=store.onlineBook{
             guard snap.pending==nil,snap.marks?.last != mark,store.conflict==nil else{return}
             await store.syncAccount("mark",["rev":snap.rev,"raw":mark.raw,"sealed":mark.sealed,"graded":mark.graded,"missing":mark.missing])
@@ -338,7 +397,7 @@ struct PortfolioHistory:View {
                 Text("Total").tag(0);Text("Raw").tag(1);Text("Graded").tag(2);Text("Sealed").tag(3)
             }.pickerStyle(.segmented)
             HistoryChart(data:line).id(mode)
-            Text("Daily snapshots when viewed. Graded copies use your saved estimates. \(mark.missing) unpriced copies excluded.").font(.caption).foregroundStyle(.secondary)
+            Text((store.onlineBook==nil ? "Saved on this device when viewed. " : "Automatic daily snapshots. ")+"Graded copies use your saved estimates. \(mark.missing) unpriced copies excluded.").font(.caption).foregroundStyle(.secondary)
         }.task(id:"\(mark.day)-\(mark.raw)-\(mark.sealed)-\(mark.graded)-\(mark.missing)-\(store.onlineBook?.code ?? "guest")-\(store.onlineBook?.rev ?? 0)"){
             await save(mark)
         }

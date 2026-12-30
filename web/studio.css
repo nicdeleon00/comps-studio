@@ -92,7 +92,7 @@
 @media(max-width:800px){.desk .dealBar{bottom:calc(58px + env(safe-area-inset-bottom))}}
 
 .portfolio .comparison{grid-template-columns:repeat(4,minmax(0,1fr))}
-.portfolio small{text-transform:capitalize}
+.portfolio .comparison small{text-transform:capitalize}
 .portfolio p{color:var(--sub);font-size:13px;margin:10px 0}
 .portfolio .historyControls{margin:0 0 12px}
 .portfolio h2{margin:0}

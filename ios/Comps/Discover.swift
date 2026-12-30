@@ -621,6 +621,7 @@ private struct StockSheet:View {
     @State private var limit=6
     @State private var more=false
     @State private var partial=false
+    @State private var focusDay:Date?
     @State private var days=7
     @State private var storeID=0
     @State private var onlyRises=false
@@ -834,10 +835,15 @@ private struct StockSheet:View {
                 Text("\(series.reduce(0){$0+$1.count})").font(.largeTitle.bold()).monospacedDigit()
                 Text("likely restocks").foregroundStyle(.secondary)
             }
+            if let focusDay,let picked=series.first(where:{calendar.isDate($0.id,inSameDayAs:focusDay)}){
+                Text(picked.id.formatted(date:.abbreviated,time:.omitted)+" · "+String(picked.count)+" likely restocks").font(.caption.bold())
+            }
             Chart(series){day in
                 BarMark(x:.value("Date",day.id,unit:.day),y:.value("Restocks",day.count))
                     .foregroundStyle(Color.ember.gradient).cornerRadius(4)
             }
+            .chartXSelection(value:$focusDay)
+            .onChange(of:days){focusDay=nil}
             .chartYScale(domain:0...max(2,series.map{$0.count}.max() ?? 0))
             .chartYAxis {AxisMarks(values:.stride(by:1)){AxisGridLine();AxisValueLabel()}}
             .chartXAxis {AxisMarks(values:.stride(by:.day,count:days==7 ? 1 : 6)){AxisValueLabel(format:.dateTime.day())}}
