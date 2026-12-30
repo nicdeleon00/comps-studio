@@ -70,3 +70,7 @@
 .collectorLab .segments button{padding:8px;font-size:13px}
 }
 @media(max-width:380px){.gradeRow strong{font-size:12px}.labRow small{font-size:10px}.collectorLab .segments button{font-size:12px;padding:6px}}
+
+.printNote{display:block;color:var(--orange);font:600 13px/1.5 'Geist Variable',sans-serif;margin:8px 0}
+.collectorLab .piCredit {color:var(--orange);font-weight:650;text-decoration:underline;text-underline-offset:3px}
+.gradeRow small{overflow-wrap:anywhere}

@@ -122,6 +122,9 @@ struct Backup: FileDocument {
         do {
             let feed = try await Task.detached(priority:.userInitiated) { try Catalog.snapshot() }.value
             catalog = feed
+            if let data=try? Data(contentsOf:Catalog.cache.appending(path:"grade-cache.json")),
+               let guide=try? JSONDecoder().decode(GuideData.self,from:data),
+               guide.grades.count>=catalog.guide.grades.count {catalog.guide=guide}
             #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("--smoke") {
                 try smokeCheck(feed)
@@ -155,6 +158,9 @@ struct Backup: FileDocument {
                 }.value
                 let guide=try JSONSerialization.jsonObject(with:Catalog.bundled("guide")) as? [String:Any]
                 precondition(guide?["grades"] != nil)
+                let nearby=try DGArea.around(32.96,-96.8385)
+                precondition(!nearby.stores.isEmpty && nearby.stores.allSatisfy{$0.distance<=25 && $0.id != 4483})
+                test.append("Near me switched away from 76134")
                 verifyPlanner(catalog,book:book)
                 test.append("Collector lab loaded graded sales, ETBs and UPCs")
                 try StockAlerts.verifyAlerts()
@@ -182,6 +188,20 @@ struct Backup: FileDocument {
         }
     }
 
+    private var lastGuideCheck=Date.distantPast
+    func refreshGuide() async {
+        guard !catalog.items.isEmpty,Date().timeIntervalSince(lastGuideCheck)>3600 else {return}
+        lastGuideCheck=Date()
+        guard let data=try? await Catalog.download(Catalog.host+"guide.json"),
+              let next=try? JSONDecoder().decode(GuideData.self,from:data),
+              next.grades.count>=catalog.guide.grades.count,!next.rates.isEmpty,
+              next.packs.values.allSatisfy({ (1...144).contains($0.packs) && $0.retail>=0 }),
+              next.grades.values.allSatisfy({$0.total>0 && $0.gems>=0 && $0.gems<=$0.total}),
+              next.rates.values.allSatisfy({$0.count==5 && $0.allSatisfy{$0>=0}})
+        else{lastGuideCheck = .distantPast;return}
+        catalog.guide=next
+        try? data.write(to:Catalog.cache.appending(path:"grade-cache.json"),options:.atomic)
+    }
     func refresh(silent: Bool = false) async {
         guard !working else { return }
         working = true
@@ -189,7 +209,9 @@ struct Backup: FileDocument {
         do {
             let next = try await Catalog.update(after:catalog.timestamp)
             if let live = next {
+                let guide=catalog.guide
                 catalog = live
+                catalog.guide=guide
             }
         } catch {
             if !silent { failure = "Update unavailable. The previous catalog is still saved." }

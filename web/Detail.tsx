@@ -1,3 +1,4 @@
+import { printStatus } from './planner.ts'
 import { useState, useEffect } from 'react'
 import { Plus, ArrowUpRight, RefreshCw, Copy } from 'lucide-react'
 import type { Product, Point } from './model.ts'
@@ -66,6 +67,7 @@ export function Detail({ p, initial }: { p: Product; initial?: string }) {
         </span>
         <h1>{p.name}</h1>
         <Meta p={p} />
+        {printStatus(p.setID)&&<small className="printNote">{printStatus(p.setID)}</small>}
         <button className="link" onClick={()=>go(p.type==='sealed'?'lab/set/'+p.setID:'lab/grade/'+p.id+'/'+encodeURIComponent(variant[0]))}>
           {p.type==='sealed'?'Compare pack value →':'Grade or keep raw? →'}
         </button>

@@ -1,5 +1,5 @@
 import { pages, studio, inventory } from './host.ts'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { LocateFixed, ChartNoAxesCombined, Star, Bell } from 'lucide-react'
 import { Segments, useApp } from './ui.tsx'
 type Item = {
@@ -392,6 +392,16 @@ function ShopDetail({
 
 type Saved = { stores: Store[]; enabled: boolean }
 type FavoriteProps = { token?: string; owner?: string; storeId?: string; product?: string }
+async function around(pos:number[],radius:number,signal:AbortSignal):Promise<Area>{
+  const rows:number[][]=window.compsBundle?JSON.parse(document.getElementById('./feed/near.json')!.textContent!):
+    await (await fetch('./feed/near.json',{signal})).json()
+  const [lat,lon]=pos, scale=Math.cos(lat*Math.PI/180)
+  const stores=rows.filter(r=>Math.abs(r[2]-lat)<0.4).map(([id,postal,a,b])=>({
+    id,zip:String(postal).padStart(5,'0'),lat:a,lon:b,address:'',items:[],
+    distance:69*Math.hypot(a-lat,(b-lon)*scale)
+  })).filter(s=>s.distance<=radius).sort((a,b)=>a.distance-b.distance)
+  return {city:'Near you',state:'',zip:'',lat,lon,partial:false,stores}
+}
 function useFavorites(token?: string) {
   const { panel } = useApp()
   const [saved, update] = useState<Saved>({ stores: [], enabled: false })
@@ -555,6 +565,7 @@ export function Stock({ token, storeId, product }: FavoriteProps) {
   const [data, set] = useState<Data>(),
     [err, error] = useState(''),
     [mode, filter] = useState('all')
+  const locationAttempt=useRef(0)
   const [pos, locate] = useState<number[]>(),
     [issue, message] = useState('')
   const [now, tick] = useState(Date.now)
@@ -601,7 +612,7 @@ export function Stock({ token, storeId, product }: FavoriteProps) {
       loading(true)
       report('')
       try {
-        if (zip === '76134' && radius === '10' && !reload) {
+        if (!pos && zip === '76134' && radius === '10' && !reload) {
           const d = await request<Data>('/feed/stock.json', signal)
           if (!d.at || !d.stores.length) throw Error('Couldn’t load inventory.')
           set(d)
@@ -609,7 +620,7 @@ export function Stock({ token, storeId, product }: FavoriteProps) {
           error('')
           return
         }
-        const a = await request<Area>('/stock/area?zip=' + zip + '&miles=' + radius, signal)
+        const a = pos ? await around(pos,Number(radius),signal) : await request<Area>('/stock/area?zip=' + zip + '&miles=' + radius, signal)
         if (signal.aborted) return
         const list = a.stores.slice(0, limit)
         let cursor = 0
@@ -631,7 +642,7 @@ export function Stock({ token, storeId, product }: FavoriteProps) {
           while (cursor < list.length && !signal.aborted) {
             const store = list[cursor++]
             try {
-              const result = await request<ShopResult>('/stock/store?zip=' + zip + '&id=' + store.id, signal)
+              const result = await request<ShopResult>('/stock/store?zip=' + (pos?store.zip:zip) + '&id=' + store.id, signal)
               if (signal.aborted) return
               found.push(result)
               report(found.length + ' of ' + list.length)
@@ -666,8 +677,9 @@ export function Stock({ token, storeId, product }: FavoriteProps) {
       ctl.abort()
       document.removeEventListener('visibilitychange', resume)
     }
-  }, [zip, radius, limit, reload])
+  }, [zip, radius, limit, reload, pos])
   function searchArea(next: string) {
+    locationAttempt.current++
     locate(undefined)
     message('')
     setZip(next)
@@ -701,9 +713,9 @@ export function Stock({ token, storeId, product }: FavoriteProps) {
     )
   }
   function near() {
+    const attempt=++locationAttempt.current
     if (pos) {
-      locate(undefined)
-      message('')
+      searchArea(zip)
       return
     }
     if (!navigator.geolocation) {
@@ -713,10 +725,12 @@ export function Stock({ token, storeId, product }: FavoriteProps) {
     message('Finding nearby stores…')
     navigator.geolocation.getCurrentPosition(
       ({ coords: c }) => {
+        if(attempt!==locationAttempt.current)return
+        more(8);set(undefined);setArea(undefined);filter('all');error('')
         locate([c.latitude, c.longitude])
         message('')
       },
-      () => message('Location unavailable. Showing the selected ZIP.'),
+      () => {if(attempt===locationAttempt.current)message('Location unavailable. Showing the selected ZIP.')},
       { timeout: 9000 },
     )
   }
@@ -796,7 +810,7 @@ export function Stock({ token, storeId, product }: FavoriteProps) {
       <p role="status">
         {issue ||
           (pos
-            ? 'Sorted by distance from you.'
+            ? 'Stores near your location.'
             : (area ? area.city + ', ' + area.state : zip === '76134' ? 'Fort Worth, TX' : '') + ' ' + zip)}
         {busy
           ? ' · Checking stores… ' + progress

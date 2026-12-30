@@ -5,7 +5,7 @@ on:
     - cron: '17 19 * * *'
   push:
     branches: [main]
-    paths: ['web/**', 'public/**', 'tools/provider.mjs', 'tools/publish.mjs', 'tools/pages.mjs', 'index.html', 'package*.json', '.github/workflows/market.yml']
+    paths: ['web/**', 'public/**', 'tools/provider.mjs', 'tools/publish.mjs', 'tools/pages.mjs', 'tools/graded.mjs', 'index.html', 'package*.json', '.github/workflows/market.yml']
 
 permissions:
   contents: read
@@ -39,6 +39,8 @@ jobs:
           node tests/lab.mjs
       - name: Refresh market and validate against the previous GitHub release
         run: node --max-old-space-size=4800 tools/publish.mjs
+      - name: Maintain PSA medians and population coverage
+        run: node tools/graded.mjs
       - run: node tools/pages.mjs
       - uses: actions/upload-pages-artifact@v4
         with:

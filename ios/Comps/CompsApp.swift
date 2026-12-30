@@ -44,18 +44,7 @@ struct CompsApp: App {
             .task {
                 await store.start()
                 StockAlerts.shared.restore(store)
-                if UIApplication.shared.applicationState == .active {
-                    Task {
-                        guard let data=try? await Catalog.download(Catalog.host+"guide.json"),
-                              let next=try? JSONDecoder().decode(GuideData.self,from:data),
-                              !next.grades.isEmpty,!next.rates.isEmpty,
-                              next.packs.values.allSatisfy({ (1...144).contains($0.packs) && $0.retail>=0 }),
-                              next.grades.values.allSatisfy({$0.total>0 && $0.gems>=0 && $0.gems<=$0.total}),
-                              next.rates.values.allSatisfy({$0.count==5 && $0.allSatisfy{$0>=0}})
-                        else{return}
-                        store.catalog.guide=next
-                    }
-                }
+                if UIApplication.shared.applicationState == .active {Task {await store.refreshGuide()}}
                 var tick=0
                 while !Task.isCancelled {
                     if tick%2==0 && UIApplication.shared.applicationState == .active {await StockAlerts.shared.check()}
@@ -65,7 +54,7 @@ struct CompsApp: App {
                 }
             }
             .onChange(of:phase) {
-                if phase == .active {Task {await StockAlerts.shared.check()}}
+                if phase == .active {Task {await StockAlerts.shared.check();await store.refreshGuide()}}
             }
             .alert("Comps",isPresented:Binding(get:{ store.failure != nil },set:{ if !$0 { store.failure = nil } })) {
                 Button("OK",role:.cancel) { }

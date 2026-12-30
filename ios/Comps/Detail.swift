@@ -85,6 +85,7 @@ struct DetailScreen: View {
                 VStack(alignment:.leading,spacing:7) {
                     Text(item.type.title.uppercased() + " · " + item.rarity.uppercased()).font(.caption2.bold()).tracking(1).foregroundStyle(Color.ember)
                     Text(item.name).font(.title.bold()).tracking(-0.8)
+                    if let status=store.catalog.guide.printStatus(item.setID){Text(status).font(.caption).foregroundStyle(.secondary)}
                     NavigationLink { SetDetail(cover:item) } label: {
                         HStack { Text(item.caption); Image(systemName:"chevron.right").font(.caption) }
                     }.font(.subheadline).foregroundStyle(.secondary)
@@ -276,7 +277,22 @@ struct ZoomSheet: View {
 
 
 struct GuideData:Decodable {
-    struct Grade:Decodable {let nine,ten:Double;let gems,total:Int;let date,url:String}
+    struct Grade:Decodable {
+        let nine,ten:Double
+        let gems,total:Int
+        let date,url:String
+        let provider,popDate,nineDate,tenDate:String?
+        var rate:String { String(format:"%.1f%%",100*Double(gems)/Double(total)) }
+    }
+    struct Sync:Decodable {let day:String;let accepted:Int}
+    var sync:Sync?=nil
+    var outOfPrint:[String]?=nil
+    var historical:[String]?=nil
+    func printStatus(_ id:String)->String? {
+        if outOfPrint?.contains(id)==true {return "Out of print"}
+        if historical?.contains(id)==true {return "Historical MSRP · print status unconfirmed"}
+        return nil
+    }
     struct Format:Decodable {let packs,retail:Int}
     let grades:[String:Grade]
     let rates:[String:[Int]]
@@ -345,7 +361,7 @@ private struct PackMath {
         var list:[Option]=[]
         for item in all where item.type == .sealed {
             guard let f=config.packs[String(item.id)] else{continue}
-            let cost=retail ? f.retail : (item.price ?? 0)
+            let cost=retail && config.printStatus(sid)==nil ? f.retail : (item.price ?? 0)
             guard cost>0 else{continue}
             let result=expected(f.packs)
             list.append(Option(item:item,price:cost,n:f.packs,ev:value*Double(f.packs),savings:result.0,unique:result.1))
@@ -372,6 +388,8 @@ private struct PackMath {
 func verifyPlanner(_ catalog:Catalog,book:Book) {
     let result=PackMath(catalog,book,"23237",false)
     precondition(result.options.contains{$0.n==16} && result.options.contains{$0.n==9})
+    precondition(catalog.guide.grades.count>=167 && catalog.guide.printStatus("604")=="Out of print")
+    precondition(PackMath(catalog,book,"23237",true).budget==result.budget)
     let special=PackMath(catalog,book,"24325",false)
     precondition(special.excluded>100 && special.options.count>0)
     precondition(result.budget<=result.singles && GuideData.shared.grades["517045"] != nil)
@@ -381,18 +399,43 @@ struct BuyingGuide:View {
     @EnvironmentObject private var store:Store
     @State private var retail=false
     @State private var grade=false
+    @State private var query=""
+    private var gradedItems:[Item] {
+        let data=store.catalog.guide.grades
+        let tokens=simplified(query).split(separator:" ").map(String.init)
+        let owned=Set(store.book.lots.map{$0.product})
+        return data.keys.compactMap{store.catalog.items[Int($0) ?? 0]}.filter{ item in
+            tokens.allSatisfy{item.key.contains($0)}
+        }.sorted{a,b in
+            if owned.contains(a.id) != owned.contains(b.id) {return owned.contains(a.id)}
+            return (a.price ?? 0)>(b.price ?? 0)
+        }
+    }
     var body:some View {
         List {
             Picker("Analysis",selection:$grade){
                 Text("Open packs").tag(false);Text("Grade cards").tag(true)
             }.pickerStyle(.segmented)
             if grade {
-                Section("Graded sales snapshots") {
-                    ForEach(store.catalog.guide.grades.keys.sorted(),id:\.self) { key in
-                        if let item=store.catalog.items[Int(key) ?? 0] {
+                Section {
+                    Link("Prices by PokeInvest",destination:URL(string:"https://www.pokeinvest.io")!)
+                    if let sync=store.catalog.guide.sync {
+                        Text("Daily rotation · \(sync.accepted) updated on \(sync.day). Check each card’s date.").font(.caption)
+                    }
+                    TextField("Filter by name, number or set",text:$query)
+                }
+                Section("PSA comparisons · \(store.catalog.guide.grades.count) cards") {
+                    ForEach(gradedItems){ item in
+                        if let row=store.catalog.guide.grades[String(item.id)] {
                             NavigationLink { GradePlan(item:item,raw:item.price) } label:{
                                 HStack {Art(item:item).frame(width:46,height:64)
-                                    VStack(alignment:.leading){Text(item.name).bold();Text(item.caption).font(.caption);Text(usd(item.price)+" raw").font(.caption)}
+                                    VStack(alignment:.leading,spacing:3){
+                                        Text(item.name).bold()
+                                        Text(item.caption).font(.caption)
+                                        Text(usd(item.price)+" raw · "+row.rate+" gems").font(.caption)
+                                        Text("9  "+usd(Int((row.nine*100).rounded()))+"    10  "+usd(Int((row.ten*100).rounded()))).font(.caption.bold())
+                                        Text((row.provider ?? "Last Sold")+" · "+row.date).font(.caption2).foregroundStyle(.secondary)
+                                    }
                                 }
                             }
                         }
@@ -401,7 +444,7 @@ struct BuyingGuide:View {
                 Text("Open any card to enter your own graded sales.").font(.footnote)
             } else {
                 Toggle("Use reference MSRP",isOn:$retail)
-                let picks=store.catalog.guide.rates.keys.compactMap{PackMath(store.catalog,store.book,$0,retail).options.first}.sorted{$0.ratio>$1.ratio}
+                let picks=store.catalog.guide.rates.keys.filter{ !retail || store.catalog.guide.printStatus($0)==nil }.compactMap{PackMath(store.catalog,store.book,$0,retail).options.first}.sorted{$0.ratio>$1.ratio}
                 Section("Best modeled return per set") {
                     ForEach(picks) { pick in
                         NavigationLink { SetPlan(setID:pick.item.setID,retail:retail) } label:{
@@ -409,6 +452,7 @@ struct BuyingGuide:View {
                                 VStack(alignment:.leading,spacing:4) {
                                     Text(pick.item.set).bold()
                                     Text(pick.item.name).font(.caption)
+                                    if let status=store.catalog.guide.printStatus(pick.item.setID){Text(status).font(.caption2).foregroundStyle(.secondary)}
                                     Text(usd(Int(pick.ev.rounded()))+" expected · "+usd(pick.price)+" cost").font(.caption).foregroundStyle(.secondary)
                                 }
                                 Spacer()
@@ -429,6 +473,7 @@ struct SetPlan:View {
     @State private var customCount=1
     @EnvironmentObject private var store:Store
     var body:some View {
+        let guide=store.catalog.guide
         let model=PackMath(store.catalog,store.book,setID,retail,amount(custom),customCount)
         List {
             Section("Your collection · \(model.remaining.count) missing"){
@@ -439,9 +484,22 @@ struct SetPlan:View {
                 if unpriced>0 {Text("\(unpriced) missing cards excluded from totals without prices.").font(.caption)}
             }
             Section("Compare buying options"){
-                Toggle("Use reference MSRP",isOn:$retail)
+                if let status=guide.printStatus(setID) {
+                    Text(status).bold()
+                    Text("Estimates use resale prices.").font(.footnote)
+                    if guide.rates[setID] != nil { DisclosureGroup("Historical prices"){
+                        ForEach(model.options){o in
+                            if let f=guide.packs[String(o.id)],f.retail>0 {
+                                LabeledContent(o.item.name,value:usd(f.retail))
+                            }
+                        }
+                    }
+                    }
+                } else if guide.rates[setID] != nil {Toggle("Use reference MSRP",isOn:$retail)}
+                if guide.rates[setID] != nil {
                 TextField("Your offer ($)",text:$custom).keyboardType(.decimalPad)
                 Stepper("Packs in offer · "+String(customCount),value:$customCount,in:1...144)
+                }
                 ForEach(model.options){ o in
                     VStack(alignment:.leading,spacing:5){
                         Text(o.item.type == .sealed ? o.item.name : "Your offer").bold()
@@ -451,9 +509,10 @@ struct SetPlan:View {
                 }
                 if model.options.isEmpty {Text("No verified pack model for this set or price. Only priced singles are compared.")}
             }
-            Section("Model notes"){
+            if guide.rates[setID] != nil { Section("Model notes"){
                 Text("Compares up to 144 packs of one format plus missing singles. Equal odds within rarity, independent packs, 4 common and 3 uncommon slots, approximate rare slot. Excludes reverse slots, bonuses, duplicate resale and fees. \(model.excluded) cards outside modeled rarities. MSRP is a reference, not availability.").font(.footnote)
                 Link("Pull rates · TCG Rate",destination:URL(string:"https://tcgrate.com/pokemon/pull-rates/")!)
+            }
             }
             Section("Missing singles"){
                 ForEach(model.remaining.sorted{($0.price ?? 0)>($1.price ?? 0)}){ item in
@@ -482,7 +541,17 @@ struct GradePlan:View {
         Form {
             Section{
                 HStack{Art(item:item).frame(width:68,height:96);VStack(alignment:.leading){Text(item.name).bold();Text(item.caption).font(.caption);Text(usd(raw)+" raw")}}
-                if let snap {Link("Last Sold · \(snap.date) · \(snap.gems) gems / \(snap.total) graded",destination:URL(string:snap.url)!)}
+                if let snap {
+                    if snap.provider=="PokeInvest" {
+                        Link("Prices by PokeInvest",destination:URL(string:"https://www.pokeinvest.io")!)
+                        Text("Checked \(snap.date) · population \(snap.popDate ?? "undated")").font(.caption)
+                        Text("Last sales · 9 on \(snap.nineDate ?? "—") · 10 on \(snap.tenDate ?? "—")").font(.caption)
+                    }
+                    if let url=URL(string:snap.url) {
+                        Link((snap.provider ?? "Last Sold")+" · "+snap.date,destination:url)
+                    }
+                    Text("\(snap.gems) gems / \(snap.total) graded · \(snap.rate)").font(.footnote)
+                }
                 else {Text("Enter recent comparable sales and a gem estimate.").font(.footnote)}
             }
             Section("Your assumptions"){
@@ -512,7 +581,9 @@ struct GradePlan:View {
             if low.isEmpty {low=dollars(raw)}
             if let snap,ten.isEmpty {
                 ten=String(snap.ten);nine=String(snap.nine)
-                gem=String(format:"%.2f",Double(snap.gems)*100/Double(snap.total))
+                let rate=Double(snap.gems)*100/Double(snap.total)
+                gem=String(format:"%.2f",rate)
+                if rate>85 {below=String(format:"%.2f",(100-rate)/2)}
             }
         }
     }

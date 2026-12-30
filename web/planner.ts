@@ -2,10 +2,15 @@ import type { Product, Book } from './model.ts'
 import { quote } from './model.ts'
 import guide from '../public/feed/guide.json' with { type: 'json' }
 
-export type Grade = {nine:number; ten:number; total:number; gems:number; date:string;url:string}
+export type Grade = {nine:number; ten:number; total:number; gems:number; date:string;url:string;provider?:string;popDate?:string;nineDate?:string;tenDate?:string;nineSales?:number;tenSales?:number}
 export const grades:Record<string,Grade> = guide.grades
-const formats:Record<string,{packs:number;retail:number}>=guide.packs
+export const formats:Record<string,{packs:number;retail:number}>=guide.packs
 export const rates:Record<string,number[]> = guide.rates
+export function printStatus(id:string) {
+  if(guide.outOfPrint.includes(id))return 'Out of print'
+  if(guide.historical.includes(id))return 'Historical MSRP · print status unconfirmed'
+  return ''
+}
 export function grading(raw:number,nine:number,ten:number,gem:number,low:number,risk:number,cost:number,fee:number) {
   if (![raw,nine,ten,gem,low,risk,cost,fee].every(x=>Number.isFinite(x)&&x>=0) || fee>=100 || gem+risk>100 || !raw || !nine || !ten) return
   const net=1-fee/100
@@ -66,7 +71,7 @@ export function plan(all:Product[],book:Book,sid:string,retail:boolean,custom?:{
   }
   for(const p of all){
     const f=formats[p.id]
-    if(f && p.type==='sealed')offer(p.id,p.name,retail?f.retail:quote(p)??0,f.packs)
+    if(f && p.type==='sealed')offer(p.id,p.name,retail&&!printStatus(sid)?f.retail:quote(p)??0,f.packs)
   }
   if(custom)offer(0,'Your offer',custom.price,custom.packs)
   options.sort((a,b)=>b.returnRate-a.returnRate)

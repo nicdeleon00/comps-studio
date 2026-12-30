@@ -1,3 +1,4 @@
+import { printStatus } from './planner.ts'
 import { useState, useRef } from 'react'
 import {
   ArrowUpRight,
@@ -319,6 +320,7 @@ export function Sets({ id }: { id?: string }) {
           {cards.length - missing.length} of {cards.length} cards owned · {money(cost)} for priced missing
           cards, one of each
         </p>
+        {printStatus(list[0].setID)&&<small className="printNote">{printStatus(list[0].setID)}</small>}
         <button className="link planLink" onClick={()=>go('lab/set/'+list[0].setID)}>Plan the cheapest way to finish <ArrowUpRight size={16}/></button>
         <Segments
           items={[

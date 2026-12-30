@@ -591,7 +591,7 @@ private final class StoreLocation:NSObject,ObservableObject,CLLocationManagerDel
         guard requested else{return}
         switch manager.authorizationStatus {
         case .authorizedAlways,.authorizedWhenInUse: manager.requestLocation()
-        case .restricted,.denied: issue="Location is off. Showing 76134.";requested=false
+        case .restricted,.denied: issue="Location is off. Showing your selected ZIP.";requested=false
         default:break
         }
     }
@@ -599,7 +599,7 @@ private final class StoreLocation:NSObject,ObservableObject,CLLocationManagerDel
         point=locations.last;issue="";requested=false
     }
     func locationManager(_ manager:CLLocationManager,didFailWithError error:Error){
-        issue="Location unavailable. Showing 76134.";requested=false
+        issue="Location unavailable. Showing your selected ZIP.";requested=false
     }
 }
 
@@ -666,7 +666,7 @@ private struct StockSheet:View {
         let origin=location.point ?? center ?? CLLocation(latitude:32.6469,longitude:-97.3325)
         return origin.distance(from:CLLocation(latitude:shop.lat,longitude:shop.lon))/1609.344
     }
-    private func search(_ value:String) async {
+    private func search(_ value:String,near point:CLLocation?=nil) async {
         guard value.range(of:"^[0-9]{5}$",options:.regularExpression) != nil else {errorText="Enter a five-digit ZIP code.";return}
         let token=UUID()
         queryID=token
@@ -674,18 +674,24 @@ private struct StockSheet:View {
         errorText=""
         defer {if token==queryID {searching=false}}
         do {
-            let url=URL(string:stockHost+"/stock/area?zip="+value+"&miles=25")!
-            let (data,response)=try await URLSession.shared.data(for:URLRequest(url:url,timeoutInterval:65))
-            if (response as? HTTPURLResponse)?.statusCode==400 {throw URLError(.badURL)}
-            let area=try JSONDecoder().decode(DGArea.self,from:data)
+            let area:DGArea
+            if let point {
+                let lat=point.coordinate.latitude,lon=point.coordinate.longitude
+                area=try await Task.detached {try DGArea.around(lat,lon)}.value
+            } else {
+                let url=URL(string:stockHost+"/stock/area?zip="+value+"&miles=25")!
+                let (data,response)=try await URLSession.shared.data(for:URLRequest(url:url,timeoutInterval:35))
+                guard (response as? HTTPURLResponse)?.statusCode==200 else{throw URLError(.badURL)}
+                area=try JSONDecoder().decode(DGArea.self,from:data)
+            }
             if token != queryID{return}
-            let all=area.stores
+            let all=area.stores.filter{$0.distance<=Double(radius)}
             let count=value==zip ? limit : 6
             var shops:[Inventory.Shop]=[]
             var events:[Inventory.Event]=[]
             for entry in all.prefix(count) {
                 if token != queryID || Task.isCancelled{return}
-                if let result=try? await DGResult.load(entry.id,zip:value){
+                if let result=try? await DGResult.load(entry.id,zip:point == nil ? value : (entry.zip ?? value)){
                     shops.append(result.shop);events+=result.events
                 }
             }
@@ -694,8 +700,8 @@ private struct StockSheet:View {
             let stamp=shops.flatMap{$0.items}.compactMap{$0.state?.at}.max() ?? Date().timeIntervalSince1970*1000
             snapshot=Inventory(at:stamp,stores:shops,pushReady:nil,events:events)
             center=CLLocation(latitude:area.lat,longitude:area.lon)
-            location.point=nil
-            zip=value;input=value;areaLabel=area.city+", "+area.state
+            if point == nil {location.point=nil}
+            zip=value;input=value;areaLabel=point == nil ? area.city+", "+area.state : "Near you"
             partial=area.partial || shops.count<min(count,all.count)
             limit=count;more=all.count>count
             storeID=0
@@ -703,7 +709,7 @@ private struct StockSheet:View {
     }
     private func refresh() async {
         if searching{return}
-        if center != nil {await search(zip);return}
+        if center != nil || location.point != nil {await search(zip,near:location.point);return}
         let token=queryID
         do {
             let data=try await Catalog.download(stockHost+"/feed/stock.json")
@@ -716,7 +722,7 @@ private struct StockSheet:View {
                 Section {
                     HStack {
                         TextField("ZIP code",text:$input).keyboardType(.numberPad)
-                        Button("Search"){Task{await search(input)}}.disabled(searching)
+                        Button("Search"){location.point=nil;Task{await search(input)}}.disabled(searching)
                     }
                     if searching {ProgressView("Checking stores…")}
                     if partial {Text("Showing available stores. Some locations may be missing.").font(.caption)}
@@ -730,17 +736,20 @@ private struct StockSheet:View {
                         HStack {
                             Label(location.point == nil ? zip : "Your area",systemImage:"storefront")
                             Spacer()
-                            Button(location.point == nil ? "Near me" : "Reset"){location.locate()}
+                            Button(location.point == nil ? "Near me" : "Reset"){
+                                if location.point == nil {location.locate()}
+                                else {location.point=nil;limit=6;Task{await search(zip)}}
+                            }
                         }
                         if !location.issue.isEmpty {Text(location.issue)}
                         Picker("Distance",selection:$radius) {
                             ForEach([10,25],id:\.self) { r in Text("\(r) mi").tag(r) }
                         }.pickerStyle(.segmented)
                     } header:{Text("Dollar General · "+areaLabel)} footer:{
-                        Text("Checked \(Date(timeIntervalSince1970:data.at/1000).formatted(date:.abbreviated,time:.shortened)) · Hourly")
+                        Text("Checked \(Date(timeIntervalSince1970:data.at/1000).formatted(date:.abbreviated,time:.shortened)) · 30–60 min cadence")
                     }
                     let nearby=shops.filter{miles($0)<=Double(radius)}
-                    if more { Button("Load more stores"){limit+=6;Task{await search(zip)}}.disabled(searching) }
+                    if more { Button("Load more stores"){limit+=6;Task{await search(zip,near:location.point)}}.disabled(searching) }
                     if showFavorites {
                         ForEach(favorites){shop in shopSection(shop)}
                     } else if nearby.isEmpty { Text("No tracked stores in range. Try a wider area or reset to 76134.") }
@@ -768,8 +777,11 @@ private struct StockSheet:View {
             .toolbar {Button("Done"){dismiss()}}
             .refreshable {await refresh();await syncFavorites()}
             .task(id:app.member?.user.id){favorites=[];showFavorites=false;await syncFavorites()}
-            .onChange(of:radius){storeID=0}
-            .onChange(of:location.point){storeID=0}
+            .onChange(of:radius){storeID=0;limit=6;Task{await search(zip,near:location.point)}}
+            .onChange(of:location.point){
+                storeID=0
+                if let point=location.point {limit=6;showFavorites=false;Task{await search(zip,near:point)}}
+            }
             .task {
                 while !Task.isCancelled {
                     await refresh()
@@ -864,12 +876,22 @@ private struct StockSheet:View {
     }
 }
 
-private struct DGArea:Decodable {
+struct DGArea:Decodable {
     let city,state:String
     let lat,lon:Double
     let partial:Bool
     let stores:[Entry]
-    struct Entry:Decodable {let id:Int; let distance:Double}
+    struct Entry:Decodable {let id:Int; let distance:Double;let zip:String?}
+    static func around(_ lat:Double,_ lon:Double) throws -> Self {
+        let rows=try JSONDecoder().decode([[Double]].self,from:Catalog.bundled("near"))
+        let point=CLLocation(latitude:lat,longitude:lon)
+        var stores:[Entry]=[]
+        for row in rows where row.count==4 && abs(row[2]-lat)<0.4 {
+            let miles=point.distance(from:CLLocation(latitude:row[2],longitude:row[3]))/1609.344
+            if miles<=25 {stores.append(Entry(id:Int(row[0]),distance:miles,zip:String(format:"%05d",Int(row[1]))))}
+        }
+        return DGArea(city:"Near you",state:"",lat:lat,lon:lon,partial:false,stores:stores.sorted{$0.distance<$1.distance})
+    }
 }
 private struct DGResult:Decodable {
     let shop:Inventory.Shop
