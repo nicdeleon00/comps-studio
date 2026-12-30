@@ -218,7 +218,7 @@ function Importer() {
   )
 }
 const ipaURL =
-  'https://github.com/nicdeleon00/comps-studio/releases/download/ios-test-52651210874/Comps-Studio.ipa'
+  'https://github.com/nicdeleon00/comps-studio/releases/download/ios-test-52674871956/Comps-Studio.ipa'
 function IPhoneDownload({ full = false }: { full?: boolean }) {
   return (
     <a
@@ -250,7 +250,7 @@ function Preferences() {
       />
       <div className="ipaNote">
         <IPhoneDownload full />
-        <small>12.0 MB · Re-sign this test build before installation.</small>
+        <small>12.1 MB · Re-sign this test build before installation.</small>
       </div>
       <h3 className="block">Market data</h3>
       <p>
