@@ -12,6 +12,7 @@ extension Color {
 struct CompsApp: App {
     @UIApplicationDelegateAdaptor(StockDelegate.self) private var delegate
     @StateObject private var store = Store()
+    @Environment(\.scenePhase) private var phase
     var body: some Scene {
         WindowGroup {
             Group {
@@ -43,10 +44,16 @@ struct CompsApp: App {
             .task {
                 await store.start()
                 StockAlerts.shared.restore(store)
+                var tick=0
                 while !Task.isCancelled {
+                    if tick%2==0 && UIApplication.shared.applicationState == .active {await StockAlerts.shared.check()}
+                    tick+=1
                     do {try await Task.sleep(for:.seconds(30))} catch {break}
                     if UIApplication.shared.applicationState == .active {await store.syncAccount()}
                 }
+            }
+            .onChange(of:phase) {
+                if phase == .active {Task {await StockAlerts.shared.check()}}
             }
             .alert("Comps",isPresented:Binding(get:{ store.failure != nil },set:{ if !$0 { store.failure = nil } })) {
                 Button("OK",role:.cancel) { }

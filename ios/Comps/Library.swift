@@ -153,6 +153,8 @@ struct Backup: FileDocument {
                     }
                     return report
                 }.value
+                try StockAlerts.verifyAlerts()
+                test.append("Restock filters passed")
                 test.append(contentsOf:recognized)
                 try Data(test.joined(separator:"\n").utf8).write(to:URL.documentsDirectory.appending(path:"smoke-ok"))
                 return
