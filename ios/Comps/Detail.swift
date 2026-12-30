@@ -98,6 +98,11 @@ struct DetailScreen: View {
                         }
                     }
                 }
+                if item.type != .sealed {
+                    NavigationLink { GradePlan(item:item,raw:run.market) } label:{Label("Is it worth grading?",systemImage:"seal")}
+                } else {
+                    NavigationLink { SetPlan(setID:item.setID) } label:{Label("Compare pack value",systemImage:"chart.bar")}
+                }
                 if store.book.watch[String(item.id)] != nil { targetEditor }
                 if waiting && history.isEmpty { ProgressView("Loading prices") }
                 else { HistoryChart(data:history).id(key) }
@@ -266,5 +271,225 @@ struct ZoomSheet: View {
             }.buttonStyle(.bordered).padding(.horizontal)
         }.padding(.vertical).background(RadialGradient(colors:[Color(white:0.23),Color(red:0.045,green:0.073,blue:0.11)],center:.center,startRadius:10,endRadius:400).ignoresSafeArea())
             .preferredColorScheme(.dark).foregroundStyle(.white).sensoryFeedback(.selection,trigger:still)
+    }
+}
+
+
+private struct GuideData:Decodable {
+    struct Grade:Decodable {let nine,ten:Double;let gems,total:Int;let date,url:String}
+    struct Format:Decodable {let packs,retail:Int}
+    let grades:[String:Grade]
+    let rates:[String:[Int]]
+    let packs:[String:Format]
+    static let shared:GuideData = {
+        guard let data=try? Catalog.bundled("guide"),let guide=try? JSONDecoder().decode(Self.self,from:data) else {
+            return GuideData(grades:[:],rates:[:],packs:[:])
+        }
+        return guide
+    }()
+}
+private struct PackMath {
+    struct Option:Identifiable {
+        let item:Item
+        let price,n:Int
+        let ev,savings,unique:Double
+        var id:Int{item.id}
+        var ratio:Double {ev/Double(price)}
+    }
+    let remaining:[Item]
+    let singles:Int
+    let options:[Option]
+    let excluded:Int
+    let plan:String
+    let budget:Int
+    init(_ catalog:Catalog,_ book:Book,_ sid:String,_ retail:Bool,_ custom:Int?=nil) {
+        let config=GuideData.shared
+        let all=catalog.sets[sid,default:[]].compactMap{catalog.items[$0]}
+        let cards=all.filter{$0.type != .sealed}
+        let owned=Set(book.lots.map{$0.product})
+        let need=cards.filter{!owned.contains($0.id)}
+        remaining=need
+        let base=need.compactMap{$0.price}.reduce(0,+)
+        singles=base
+        let r=config.rates[sid] ?? []
+        var slots:[String:Double]=[:]
+        if r.count==5 {
+            let categories=["Double Rare","Ultra Rare","Illustration Rare","Special Illustration Rare","Hyper Rare"]
+            for (i,label) in categories.enumerated() where r[i]>0 {slots[label]=1/Double(r[i])}
+            slots["Mega Hyper Rare"]=slots["Hyper Rare"]
+            slots["Common"]=4;slots["Uncommon"]=3
+            slots["Rare"]=1-(slots["Double Rare"] ?? 0)-(slots["Ultra Rare"] ?? 0)
+        }
+        let grouped=Dictionary(grouping:cards,by:{$0.rarity})
+        var value=0.0
+        var unknown=0
+        var rows:[(Double,Double,Int)]=[]
+        for (rarity,group) in grouped {
+            guard let weight=slots[rarity] else {unknown+=group.count;continue}
+            let chance=min(1.0,weight/Double(group.count))
+            let missing=group.filter{!owned.contains($0.id)}
+            let subtotal=missing.compactMap{$0.price}.reduce(0,+)
+            rows.append((chance,Double(subtotal),missing.count))
+            value+=Double(group.compactMap{$0.price}.reduce(0,+))*chance
+        }
+        excluded=unknown
+        func expected(_ n:Int)->(Double,Double) {
+            var saved=0.0,newCards=0.0
+            for (chance,total,count) in rows {
+                let hit=1-pow(1-chance,Double(n))
+                saved+=hit*total;newCards+=hit*Double(count)
+            }
+            return (saved,newCards)
+        }
+        var list:[Option]=[]
+        for item in all where item.type == .sealed {
+            guard let f=config.packs[String(item.id)] else{continue}
+            let cost=retail ? f.retail : (item.price ?? 0)
+            guard cost>0 else{continue}
+            let result=expected(f.packs)
+            list.append(Option(item:item,price:cost,n:f.packs,ev:value*Double(f.packs),savings:result.0,unique:result.1))
+        }
+        if let price=custom,price>0,!r.isEmpty,let cover=cards.first {
+            let result=expected(1)
+            list.append(Option(item:cover,price:price,n:1,ev:value,savings:result.0,unique:result.1))
+        }
+        options=list.sorted{$0.ratio>$1.ratio}
+        var best=base,description="Buy singles"
+        for offer in list {
+            for qty in 1...(144/offer.n) {
+                let total=qty*offer.price+base-Int(expected(qty*offer.n).0.rounded())
+                if total<best {
+                    best=total
+                    description="\(qty) × "+(offer.item.type == .sealed ? offer.item.name : "your pack")+" + singles"
+                }
+            }
+        }
+        budget=best;plan=need.isEmpty ? "Set complete" : description
+    }
+}
+struct BuyingGuide:View {
+    @EnvironmentObject private var store:Store
+    @State private var retail=false
+    @State private var grade=false
+    var body:some View {
+        List {
+            Picker("Analysis",selection:$grade){
+                Text("Open packs").tag(false);Text("Grade cards").tag(true)
+            }.pickerStyle(.segmented)
+            if grade {
+                Section("Graded sales snapshots") {
+                    ForEach(GuideData.shared.grades.keys.sorted(),id:\.self) { key in
+                        if let item=store.catalog.items[Int(key) ?? 0] {
+                            NavigationLink { GradePlan(item:item,raw:item.price) } label:{
+                                HStack {Art(item:item).frame(width:46,height:64)
+                                    VStack(alignment:.leading){Text(item.name).bold();Text(item.caption).font(.caption);Text(usd(item.price)+" raw").font(.caption)}
+                                }
+                            }
+                        }
+                    }
+                }
+                Text("Open any card to enter your own graded sales.").font(.footnote)
+            } else {
+                Toggle("Use reference MSRP",isOn:$retail)
+                let picks=GuideData.shared.rates.keys.compactMap{PackMath(store.catalog,store.book,$0,retail).options.first}.sorted{$0.ratio>$1.ratio}
+                Section("Best modeled return per set") {
+                    ForEach(picks) { pick in
+                        NavigationLink { SetPlan(setID:pick.item.setID,retail:retail) } label:{
+                            HStack {Art(item:pick.item).frame(width:48,height:60)
+                                VStack(alignment:.leading,spacing:4) {
+                                    Text(pick.item.set).bold()
+                                    Text(pick.item.name).font(.caption)
+                                    Text(usd(Int(pick.ev.rounded()))+" expected · "+usd(pick.price)+" cost").font(.caption).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Text(pick.ratio,format:.percent.precision(.fractionLength(0))).bold().monospacedDigit()
+                            }
+                        }
+                    }
+                }
+                Text("Estimated gross card value divided by price. No guarantee of profit. Tap a set to see assumptions and your completion plan.").font(.footnote)
+            }
+        }.navigationTitle("Collector lab")
+    }
+}
+struct SetPlan:View {
+    let setID:String
+    @State var retail=false
+    @State private var custom=""
+    @EnvironmentObject private var store:Store
+    var body:some View {
+        let model=PackMath(store.catalog,store.book,setID,retail,amount(custom))
+        List {
+            Section("Your collection · \(model.remaining.count) missing"){
+                Text(model.plan).font(.title3.bold())
+                LabeledContent("Estimated total",value:usd(model.budget))
+                LabeledContent("Singles only",value:usd(model.singles))
+                let unpriced=model.remaining.filter{$0.price==nil}.count
+                if unpriced>0 {Text("\(unpriced) missing cards excluded from totals without prices.").font(.caption)}
+            }
+            Section("Compare buying options"){
+                Toggle("Use reference MSRP",isOn:$retail)
+                TextField("Your price per loose pack ($)",text:$custom).keyboardType(.decimalPad)
+                ForEach(model.options){ o in
+                    VStack(alignment:.leading,spacing:5){
+                        Text(o.item.type == .sealed ? o.item.name : "Your pack").bold()
+                        Text("\(o.n) packs · \(usd(o.price)) cost · \(usd(Int(o.ev.rounded()))) expected")
+                        Text(String(format:"%.1f new cards on average",o.unique)+" · "+usd(Int(o.savings.rounded()))+" in singles avoided").foregroundStyle(.secondary)
+                    }.font(.subheadline)
+                }
+                if model.options.isEmpty {Text("No verified pack model for this set or price. Only priced singles are compared.")}
+            }
+            Section("Model notes"){
+                Text("Compares up to 144 packs of one format plus missing singles. Equal odds within rarity, independent packs, 4 common and 3 uncommon slots, approximate rare slot. Excludes reverse slots, bonuses, duplicate resale and fees. \(model.excluded) cards outside modeled rarities. MSRP is a reference, not availability.").font(.footnote)
+                Link("Pull rates · TCG Rate",destination:URL(string:"https://tcgrate.com/pokemon/pull-rates/")!)
+            }
+            Section("Missing singles"){
+                ForEach(model.remaining.sorted{($0.price ?? 0)>($1.price ?? 0)}){ item in
+                    NavigationLink { DetailScreen(item:item) } label:{LabeledContent(item.name+" "+item.number,value:usd(item.price))}
+                }
+            }
+        }.navigationTitle("Finish the set")
+    }
+}
+struct GradePlan:View {
+    let item:Item
+    let raw:Int?
+    @State private var nine="",ten="",gem="",cost="30",fee="13",below="15",low=""
+    private func field(_ title:String,_ bind:Binding<String>)->some View {
+        HStack{Text(title);Spacer();TextField("Enter",text:bind).keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width:95)}
+    }
+    var body:some View {
+        let snap=GuideData.shared.grades[String(item.id)]
+        Form {
+            Section{
+                HStack{Art(item:item).frame(width:68,height:96);VStack(alignment:.leading){Text(item.name).bold();Text(item.caption).font(.caption);Text(usd(raw)+" raw")}}
+                if let snap {Link("Last Sold · \(snap.date) · \(snap.gems) gems / \(snap.total) graded",destination:URL(string:snap.url)!)}
+                else {Text("Enter recent comparable sales and a gem estimate.").font(.footnote)}
+            }
+            Section("Your assumptions"){
+                field("PSA 9 ($)",$nine);field("PSA 10 ($)",$ten);field("Gem rate (%)",$gem)
+                field("Below 9 chance (%)",$below);field("Below 9 sale ($)",$low)
+                field("Grading + shipping ($)",$cost);field("Selling fee (%)",$fee)
+            }
+            Section("Compared with selling raw"){
+                if let raw,let a=amount(nine),let b=amount(ten),let c=amount(cost),let l=amount(low),
+                   let g=amount(gem),let f=amount(fee),let d=amount(below),g+d<=10000,f<10000 {
+                    let net=1-Double(f)/10000
+                    let expected=(Double(a)*Double(10000-g-d)+Double(b)*Double(g)+Double(l)*Double(d))/10000
+                    let gain=Int(((expected-Double(raw))*net).rounded())-c
+                    Text(gain>0 ? "Grade · +"+usd(gain) : "Keep raw · "+usd(gain)).font(.title3.bold())
+                    LabeledContent("PSA 9 difference",value:usd(Int(Double(a-raw)*net)-c))
+                    LabeledContent("PSA 10 difference",value:usd(Int(Double(b-raw)*net)-c))
+                    Text("Population rates reflect submitted copies. Grade risk, costs and fees are editable estimates. The remaining probability is PSA 9.").font(.footnote)
+                } else {Text("Enter all prices and valid percentages. A raw quote is required.")}
+            }
+        }.navigationTitle("Grade or keep raw?")
+        .onAppear{
+            if low.isEmpty {low=dollars(raw)}
+            if let snap,ten.isEmpty {
+                ten=String(snap.ten);nine=String(snap.nine)
+                gem=String(format:"%.2f",Double(snap.gems)*100/Double(snap.total))
+            }
+        }
     }
 }

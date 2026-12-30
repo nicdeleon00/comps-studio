@@ -147,7 +147,7 @@ struct Catalog {
         return matches.prefix(limit).map { $0.0 }
     }
 
-    static let host = "https://comps-studio.keenwave262144.chatgpt.site/feed/"
+    static let host = "https://nicdeleon00.github.io/comps-studio/feed/"
     static let files = ["index","index-ja","sealed","deals","board"]
     static var cache: URL { URL.cachesDirectory.appending(path: "Market", directoryHint: .isDirectory) }
 

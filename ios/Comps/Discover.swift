@@ -115,6 +115,17 @@ struct DiscoverScreen: View {
                 if Date().timeIntervalSince(store.catalog.timestamp) > 129600 {
                     Text("Saved prices · \(store.catalog.timestamp.formatted(date:.abbreviated,time:.omitted))").font(.caption).padding(.horizontal)
                 }
+                NavigationLink { BuyingGuide() } label: {
+                    HStack {
+                        Image(systemName:"chart.bar.xaxis").foregroundStyle(Color.ember)
+                        VStack(alignment:.leading) {
+                            Text("Collector lab").font(.headline)
+                            Text("Pack value, grading & finishing sets").font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Image(systemName:"chevron.right").font(.caption.bold())
+                    }.padding(14).background(Color.surface,in:RoundedRectangle(cornerRadius:15))
+                }.buttonStyle(.plain).padding(.horizontal,17)
                 if typeSize.isAccessibilitySize {
                     if let first = store.catalog.featured.first, let item = store.catalog.items[first] {
                         Spotlight(item:item).padding(.horizontal)
@@ -259,6 +270,7 @@ struct SetDetail: View {
             VStack(alignment:.leading,spacing:18) {
                 Text("\(cards.count - missing.count) of \(cards.count) owned").font(.title3.bold())
                 Text("\(usd(missing.compactMap { $0.price }.reduce(0,+))) for priced missing cards, one of each.").font(.subheadline).foregroundStyle(.secondary)
+                NavigationLink { SetPlan(setID:cover.setID) } label:{Label("Plan my remaining cards",systemImage:"list.bullet.clipboard")}
                 Picker("Show",selection:$selection) {
                     Text("Cards").tag(0); Text("Missing").tag(1); Text("Owned").tag(2); Text("Sealed").tag(3)
                 }.pickerStyle(.segmented)
@@ -282,7 +294,7 @@ struct SetDetail: View {
 }
 
 
-private let stockHost = "https://comps-studio.keenwave262144.chatgpt.site"
+private let stockHost = "https://fnjndkycbkfbzosqqswa.supabase.co/functions/v1/inventory"
 private let stockHour = 3600000.0
 private struct Inventory: Decodable {
     let at:Double
