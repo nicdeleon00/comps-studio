@@ -367,6 +367,13 @@ private struct PackMath {
         budget=best;plan=need.isEmpty ? "Set complete" : description
     }
 }
+#if DEBUG
+func verifyPlanner(_ catalog:Catalog,book:Book) {
+    let result=PackMath(catalog,book,"23237",false)
+    precondition(result.options.contains{$0.n==16} && result.options.contains{$0.n==9})
+    precondition(result.budget<=result.singles && GuideData.shared.grades["517045"] != nil)
+}
+#endif
 struct BuyingGuide:View {
     @EnvironmentObject private var store:Store
     @State private var retail=false
@@ -454,7 +461,13 @@ struct SetPlan:View {
 struct GradePlan:View {
     let item:Item
     let raw:Int?
-    @State private var nine="",ten="",gem="",cost="30",fee="13",below="15",low=""
+    @State private var nine=""
+    @State private var ten=""
+    @State private var gem=""
+    @State private var cost="30"
+    @State private var fee="13"
+    @State private var below="15"
+    @State private var low=""
     private func field(_ title:String,_ bind:Binding<String>)->some View {
         HStack{Text(title);Spacer();TextField("Enter",text:bind).keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width:95)}
     }

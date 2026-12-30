@@ -155,6 +155,8 @@ struct Backup: FileDocument {
                 }.value
                 let guide=try JSONSerialization.jsonObject(with:Catalog.bundled("guide")) as? [String:Any]
                 precondition(guide?["grades"] != nil)
+                verifyPlanner(catalog,book:book)
+                test.append("Collector lab loaded graded sales, ETBs and UPCs")
                 try StockAlerts.verifyAlerts()
                 test.append("Restock filters passed")
                 test.append(contentsOf:recognized)
