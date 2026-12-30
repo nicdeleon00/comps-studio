@@ -79,7 +79,13 @@ async function run(){
       if(!packet.result)throw Error('Missing result')
       const row=verified(card,packet.result.structuredContent,day)
       guide.checked[card.id]=day
-      if(row){guide.grades[card.id]=row;accepted++}else missed++
+      if(row){
+        const prior=guide.grades[card.id]
+        const history=prior?.history|| (prior?.provider?[[prior.date,prior.nine,prior.ten]]:[])
+        row.history=[...history.filter(([d])=>d<day),[day,row.nine,row.ten]].slice(-365)
+        guide.grades[card.id]=row
+        accepted++
+      }else missed++
     }catch{if(++errors>=5)break}
     if(calls%20===0){
       console.log({calls,accepted,missed,errors})

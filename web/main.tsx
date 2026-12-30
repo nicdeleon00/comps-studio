@@ -15,14 +15,10 @@ import {
   Bell,
   CircleUserRound,
   Settings,
-  RefreshCw,
   Download,
   Upload,
   Layers,
-  Plus,
-  Trash2,
   ArrowRight,
-  Copy,
 } from 'lucide-react'
 import '@fontsource-variable/geist/index.css'
 import '@fontsource-variable/source-serif-4/index.css'
@@ -32,7 +28,7 @@ import './style.css'
 import './print.css'
 import './night.css'
 import { Lab } from './Lab.tsx'
-import { emptyBook, findProducts, money, parseBook, quote, inputMoney, normalize } from './model.ts'
+import { emptyBook, findProducts, money, parseBook, quote, normalize } from './model.ts'
 import type { Product, Category, Lot, Book } from './model.ts'
 import { load } from './feed.ts'
 import type { Market } from './feed.ts'
@@ -54,7 +50,12 @@ const tabs = [
   ['stock', 'Stock', Store],
   ['lab', 'Lab', FlaskConical],
 ] as const
-const readRoute = () => location.hash.slice(1) || 'discover'
+import {link,readRoute,legacy} from './routes.ts'
+import {Trade} from './Trade.tsx'
+import './studio.css'
+legacy()
+history.scrollRestoration='manual'
+
 type SearchMemory = { query: string; type: Category | 'all'; limit: number; scroll: number }
 function SearchPanel({ choose, memory }: { choose: (p: Product) => void; memory?: SearchMemory }) {
   const { all, board, products, book } = useApp()
@@ -234,7 +235,7 @@ function IPhoneDownload({ full = false }: { full?: boolean }) {
   )
 }
 function Preferences() {
-  const { book, save, all, date, refresh, status, notice, info } = useApp()
+  const { book, save, all, date, status, notice, info } = useApp()
   return (
     <>
       <h2>Settings</h2>
@@ -272,10 +273,6 @@ function Preferences() {
         </a>
         . Changes in the card shelf use the period available since the price source changed, up to 30 days.
       </p>
-      <button className="secondary" disabled={status === 'Updating'} onClick={refresh}>
-        <RefreshCw size={16} />
-        Refresh catalog
-      </button>
       <h3 className="block">Your library</h3>
       <p>Back up your collection, watchlist and sales before replacing a library.</p>
       <div className="actions">
@@ -318,103 +315,6 @@ function Preferences() {
     </>
   )
 }
-type Offer = { products: number[]; cash: string }
-const blank = (): Offer => ({ products: [], cash: '' })
-function Trade({ offers, set }: { offers: Offer[]; set: (v: Offer[]) => void }) {
-  const { panel, products, notice } = useApp()
-  const amount = (offer: Offer) =>
-    offer.products.reduce((sum, id) => sum + (quote(products.get(id)) || 0), inputMoney(offer.cash) || 0)
-  const gap = amount(offers[0]) - amount(offers[1])
-  const update = (i: number, o: Offer) => set(offers.map((v, j) => (i === j ? o : v)))
-  async function copy() {
-    const text = offers
-      .map(
-        (o, i) =>
-          (i === 0 ? 'Giving' : 'Receiving') +
-          ' · ' +
-          money(amount(o)) +
-          '\n' +
-          o.products
-            .map((id) => {
-              const p = products.get(id)!
-              return p.name + ' ' + p.number + ' · ' + p.set + ' · ' + money(quote(p))
-            })
-            .join('\n') +
-          '\nCash ' +
-          money(inputMoney(o.cash) || 0),
-      )
-      .join('\n\n')
-    try {
-      await navigator.clipboard.writeText(text)
-      notice('Trade summary copied')
-    } catch {
-      notice('Clipboard unavailable')
-    }
-  }
-  const incomplete = offers.some(
-    (o) => (o.cash && inputMoney(o.cash) == null) || o.products.some((id) => quote(products.get(id)) == null),
-  )
-  return (
-    <>
-      <h1>Trade desk</h1>
-      <button className="secondary" onClick={() => panel('account')}>
-        Friends & offers
-      </button>
-      <p>Compare both sides at current market prices. Your collection stays unchanged.</p>
-      <div className="trade">
-        {offers.map((o, i) => (
-          <section className="surface" key={i}>
-            <div className="sectionHead">
-              <h2>{i === 0 ? 'You give' : 'You get'}</h2>
-              <b>{money(amount(o))}</b>
-            </div>
-            {o.products.map((id, j) => (
-              <div className="actions" key={j}>
-                <Row p={products.get(id)!} />
-                <button
-                  className="icon"
-                  title="Remove"
-                  onClick={() => update(i, { ...o, products: o.products.filter((_, k) => k !== j) })}
-                >
-                  <Trash2 size={16} />
-                </button>
-              </div>
-            ))}
-            <button className="secondary block" onClick={() => panel(i === 0 ? 'tradeGive' : 'tradeGet')}>
-              <Plus size={16} /> Add product
-            </button>
-            <label>
-              Cash ($)
-              <input
-                inputMode="decimal"
-                placeholder="0.00"
-                value={o.cash}
-                onChange={(e) => update(i, { ...o, cash: e.target.value })}
-              />
-            </label>
-          </section>
-        ))}
-      </div>
-      <h2 className="block">
-        {incomplete
-          ? 'Missing price or invalid cash'
-          : !gap
-            ? 'Even trade'
-            : money(Math.abs(gap)) + (gap > 0 ? ' in their favor' : ' in your favor')}
-      </h2>
-      <div className="actions block">
-        <button className="primary" disabled={!!incomplete} onClick={copy}>
-          <Copy size={16} />
-          Copy proposal
-        </button>
-        <button className="secondary" onClick={() => set([blank(), blank()])}>
-          Clear
-        </button>
-      </div>
-    </>
-  )
-}
-
 function App() {
   const [market, set] = useState<Market>(),
     [status, report] = useState('Loading')
@@ -423,8 +323,7 @@ function App() {
       new URLSearchParams(location.search).get('join') === '1' ? 'account' : null,
     ),
     [lot, edit] = useState<Lot | null>(null)
-  const [toast, notice] = useState(''),
-    [offers, setOffers] = useState([blank(), blank()])
+  const [toast, notice] = useState('')
   const damaged = useRef(false)
   const cloud = useCloud()
   useEffect(() => {
@@ -454,10 +353,10 @@ function App() {
     media.addEventListener('change', apply)
     return () => media.removeEventListener('change', apply)
   }, [book.theme])
-  const parent = useRef('discover')
+  const parent = useRef(readRoute().startsWith('product/')&&history.state?.from||'discover')
   const searchMemory = useRef<SearchMemory>({ query: '', type: 'all', limit: 36, scroll: 0 })
   const returnToSearch = useRef(false)
-  const scroll = useRef(0)
+
   useEffect(() => {
     function changed(event: StorageEvent) {
       if (event.key !== storage) return
@@ -489,16 +388,48 @@ function App() {
         if (!data.info && Date.now() - data.date > 86400000 && navigator.onLine) void refresh()
       })
       .catch(() => void refresh())
-    const move = () => {
-      const back = returnToSearch.current && readRoute() === parent.current
-      if (!readRoute().startsWith('product/')) returnToSearch.current = false
-      panel(back ? 'search' : null)
+    const remember=()=>history.replaceState({...history.state,y:window.scrollY},'')
+    let frame=0
+    const track=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(remember)}
+    const move=()=>{
+      cancelAnimationFrame(frame)
+      legacy()
+      const next=readRoute()
+      if(next.startsWith('product/'))parent.current=history.state?.from||'discover'
+      const back=returnToSearch.current && next===parent.current
+      if(!next.startsWith('product/'))returnToSearch.current=false
+      panel(back?'search':null)
       edit(null)
-      routeTo(readRoute())
-      if (!readRoute().startsWith('product/'))
-        window.scrollTo(0, readRoute() === parent.current ? scroll.current : 0)
+      routeTo(next)
+      const y=history.state?.y||0
+      if(!next.startsWith('product/')){
+        const restore=()=>window.scrollTo({top:y,behavior:'instant'})
+        requestAnimationFrame(()=>{
+          if(readRoute()!==next)return
+          restore()
+          if(window.scrollY+1>=y)return
+          const obs=new ResizeObserver(()=>{if(readRoute()===next)restore();if(window.scrollY+1>=y)obs.disconnect()})
+          obs.observe(document.body)
+          const stop=()=>obs.disconnect()
+          window.addEventListener('wheel',stop,{once:true})
+          window.addEventListener('touchstart',stop,{once:true})
+          setTimeout(stop,2500)
+        })
+      }
     }
-    window.addEventListener('hashchange', move)
+    const navigate=(e:MouseEvent)=>{
+      const a=(e.target as HTMLElement)?.closest?.('a')
+      if(!a||e.defaultPrevented||e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||a.target||a.download||a.origin!==location.origin)return
+      if(pages?!a.pathname.startsWith('/comps-studio/'):!new URL(a.href).searchParams.has('view'))return
+      e.preventDefault()
+      remember()
+      history.pushState({from:readRoute()},'',a.href)
+      move()
+    }
+    document.addEventListener('click',navigate)
+    window.addEventListener('scroll',track,{passive:true})
+    window.addEventListener('popstate',move)
+    window.addEventListener('comps',move)
     const timer = window.setInterval(() => {
       if (!document.hidden && navigator.onLine) void refresh()
     }, 3600000)
@@ -511,7 +442,10 @@ function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => {
-      window.removeEventListener('hashchange', move)
+      window.removeEventListener('popstate',move)
+      window.removeEventListener('scroll',track)
+      document.removeEventListener('click',navigate)
+      window.removeEventListener('comps',move)
       window.clearInterval(timer)
       window.removeEventListener('online', refresh)
       window.removeEventListener('keydown', onKey)
@@ -548,13 +482,15 @@ function App() {
   function go(path: string) {
     panel(null)
     edit(null)
-    location.hash = path
-    routeTo(path)
+    if(history.state?.from===path&&history.length>1){history.back();return}
+    history.replaceState({...history.state,y:window.scrollY},'')
+    history.pushState({from:route,y:path.startsWith('product/')?window.scrollY:0},'',link(path))
+    window.dispatchEvent(new Event('comps'))
   }
   function open(p: Product, v?: string) {
     if (!route.startsWith('product/')) {
       parent.current = route
-      scroll.current = window.scrollY
+
     }
     go('product/' + p.id + '/' + encodeURIComponent(v || p.variants[0][0]))
   }
@@ -563,11 +499,6 @@ function App() {
       returnToSearch.current = true
       return open(p)
     }
-    setOffers(
-      offers.map((o, i) =>
-        i === (overlay === 'tradeGive' ? 0 : 1) ? { ...o, products: [...o.products, p.id] } : o,
-      ),
-    )
     panel(null)
   }
   if (!market)
@@ -592,9 +523,14 @@ function App() {
   ).length
   return (
     <Context.Provider value={{ ...market, book, save, open, edit, panel, go, status, refresh, notice }}>
+      <svg width="0" height="0" aria-hidden="true" style={{position:'absolute'}}>
+        <filter id="packArt" colorInterpolationFilters="sRGB">
+          <feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  -7 -7 -7 1 20"/>
+        </filter>
+      </svg>
       <header>
         <div className="shell nav">
-          <a className="brand" href="#discover">
+          <a className="brand" href={link('discover')}>
             <svg viewBox="0 0 46 40" width="44" height="40" aria-hidden="true">
               <path fill="currentColor" d="M1 33 14 5h7L8 33zm10 0L24 5h7L18 33zm10 0L34 5h7L28 33z" />
             </svg>
@@ -602,7 +538,7 @@ function App() {
           </a>
           <nav>
             {tabs.map(([key, label, Icon]) => (
-              <a key={key} href={'#' + key} className={page === key ? 'active' : ''}>
+              <a key={key} href={link(key)} className={page === key ? 'active' : ''}>
                 <Icon size={17} />
                 {label}
               </a>
@@ -670,7 +606,7 @@ function App() {
         ) : page === 'watchlist' ? (
           <Watchlist />
         ) : page === 'trade' ? (
-          <Trade offers={offers} set={setOffers} />
+          <Trade cloud={cloud} key={cloud.value?.session.user.id}/>
         ) : (
           <Discover />
         )}

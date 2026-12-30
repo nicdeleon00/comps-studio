@@ -1,7 +1,7 @@
 import { catalog } from './model.ts'
 import type { IndexFile, BoxFile, Deal, Point, Product, Board } from './model.ts'
 import { pages, studio } from './host.ts'
-const remote = pages ? new URL('./feed/', location.href).href : studio + '/feed/'
+const remote = pages ? studio + '/feed/' : studio + '/feed/'
 const api = 'https://openapi.tcgtracking.com/v1/'
 declare global {
   interface Window {

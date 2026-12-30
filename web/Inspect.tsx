@@ -1,17 +1,14 @@
 import { useRef, useState, useEffect } from 'react'
-import { Scan, Sun, X, ZoomIn, ZoomOut } from 'lucide-react'
+import { Scan, X, ZoomIn, ZoomOut } from 'lucide-react'
 import type { Product } from './model.ts'
 import { finish } from './model.ts'
-import { Photo, useApp } from './ui.tsx'
+import { Photo } from './ui.tsx'
 import './inspect.css'
 
 export function Inspect({ p, printing }: { p: Product; printing: string }) {
   const modal = useRef<HTMLDialogElement>(null),
     art = useRef<HTMLDivElement>(null)
-  const { book, save } = useApp()
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
-  const still = !!book.still || reduced
-  const setStill = (preference: boolean) => save({ ...book, still: preference })
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches
   const [zoom, setZoom] = useState(false)
   const kind =
     p.type === 'sealed'
@@ -149,10 +146,6 @@ export function Inspect({ p, printing }: { p: Product; printing: string }) {
           </div>
         </div>
         <footer>
-          <button disabled={reduced || zoom} aria-pressed={!still} onClick={() => setStill(!still)}>
-            <Sun size={17} />
-            {still ? 'Still' : 'Tilt'}
-          </button>
           <small>
             {zoom
               ? 'Scroll to inspect'

@@ -1,3 +1,5 @@
+import {useEntry} from './routes.ts'
+import {HoldingHistory} from './HoldingHistory.tsx'
 import { useMemo, useState } from 'react'
 import { Binder } from './Binder.tsx'
 import type { FormEvent } from 'react'
@@ -361,28 +363,36 @@ export function spreadsheet(book: Book, products: Map<number, Product>, sales: b
     ]),
   )
 }
+const matching=(l:Lot)=>JSON.stringify([l.product,l.variant,l.grade.trim().toUpperCase(),l.condition])
 export function Collection() {
-  const [view, setView] = useState('list')
-  const { book, products, panel, edit, notice, save } = useApp()
-  const [tab, select] = useState('holdings'),
-    [binder, choose] = useState(''),
-    [q, search] = useState(''),
-    [sort, order] = useState('added')
+  const [view, setView] = useEntry('view','list')
+  const { book, products, panel, edit, notice, save, open } = useApp()
+  const [tab, select] = useEntry('tab','holdings'),
+    [binder, choose] = useEntry('binder',''),
+    [q, search] = useEntry('q',''),
+    [sort, order] = useEntry('sort','added')
   const binders = [...new Set(book.lots.map((l) => l.binder))]
   const lots = useMemo(() => {
-    const counts = new Map<number, number>()
-    for (const l of book.lots) counts.set(l.product, l.count + (counts.get(l.product) || 0))
+    const counts = new Map<string, number>()
+    const key=matching
+    for(const l of book.lots)if(!binder||binder===l.binder)counts.set(key(l),l.count+(counts.get(key(l))||0))
     const val = (l: Lot) => (quote(products.get(l.product), l) || 0) * l.count
     return book.lots
       .filter(
         (l) =>
           (!binder || l.binder === binder) &&
           (products.get(l.product)?.key || '').includes(q.toLowerCase()) &&
-          (tab !== 'duplicates' || counts.get(l.product)! > 1),
+          (tab !== 'duplicates' || counts.get(key(l))! > 1),
       )
       .sort((a, b) => (sort === 'value' ? val(b) - val(a) : b.added - a.added))
   }, [book, binder, products, q, sort, tab])
   const { price, count, gain, unknown, basis } = totals(lots, products)
+  const groups=new Map<string,Lot[]>()
+  for(const lot of lots){
+    const k=tab==='duplicates'?matching(lot):lot.id
+    if(!groups.has(k))groups.set(k,[])
+    groups.get(k)!.push(lot)
+  }
   const sales = tab === 'sales'
   async function copy() {
     const text = lots
@@ -466,10 +476,12 @@ export function Collection() {
             </Empty>
           ) : (
             <>
+              {tab==='duplicates'&&<small>Two or more matching copies in this selection, with the same finish, condition and grade.</small>}
+              <HoldingHistory lots={lots}/>
               <div className="inventoryTools">
                 <p>
                   {view === 'list'
-                    ? 'Choose a holding to edit it or record a sale.'
+                    ? 'Inspect artwork and prices, or select Edit to record a sale.'
                     : 'Tap a card to inspect it or its price to edit.'}
                 </p>
                 <Segments
@@ -484,16 +496,18 @@ export function Collection() {
               {view === 'binder' ? (
                 <Binder key={binder + q + sort + tab} name={binder || 'All binders'} lots={lots} />
               ) : (
-                lots.map((l) => {
-                  const p = products.get(l.product)!,
-                    v = quote(p, l)
+                [...groups.values()].map(group => {
+                  const l=group[0],copies=group.reduce((n,item)=>n+item.count,0)
+                  const aggregate=totals(group,products)
+                  const p = products.get(l.product)!
                   return (
-                    <Row p={p} key={l.id} sub={l.count + ' × ' + describe(l)} onClick={() => edit(l)}>
+                    <div className="ownedLine" key={l.id}><Row p={p} sub={copies + ' × ' + (group.length===1?describe(l):[l.grade||l.condition,finish(l.variant),group.length+' holdings'].join(' · '))} onClick={() => open(p,l.variant)}>
                       <div className="numeric">
-                        <b>{money(v == null ? undefined : v * l.count)}</b>
+                        <b>{money(aggregate.unknown?undefined:aggregate.price)}</b>
                         <span className="meta">{p.set}</span>
                       </div>
                     </Row>
+                    <div className="ownedActions"><button className="secondary" onClick={()=>open(p,l.variant)}>Inspect</button><button className="link" onClick={()=>group.length>1?open(p,l.variant):edit(l)}>{group.length>1?"Manage":"Edit"}</button></div></div>
                   )
                 })
               )}

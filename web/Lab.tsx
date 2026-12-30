@@ -1,9 +1,11 @@
-import { useMemo, useState, useEffect } from 'react'
+import {useEntry} from './routes.ts'
+import {usePrices} from './HoldingHistory.tsx'
+import { useMemo, useState } from 'react'
 import { ArrowUpRight, ChevronRight, Scale } from 'lucide-react'
 import { findProducts, money, quote, cents, inputMoney } from './model.ts'
 import type { Product } from './model.ts'
 import { useApp, Photo, Segments } from './ui.tsx'
-import { plan, grading, grades as bundled, rates, formats, printStatus, type Grade as Row } from './planner.ts'
+import { partial,japanese,plan, grading, rates, formats, printStatus, type Grade as Row } from './planner.ts'
 import './lab.css'
 
 const pct=(ratio:number)=>(ratio*100).toFixed(1)+'%'
@@ -12,8 +14,10 @@ function Reference({sid}:{sid?:string}){
   return <details className="labNotes"><summary>How to read these estimates</summary>
     <p>Return is the average gross market value of modeled pulls divided by the product price. A few expensive cards can pull this average far above a typical opening. It isn’t the probability of making money.</p>
     <p>We assume independent packs and equal odds within each rarity. We count four common and three uncommon cards, approximate the rare slot after double and ultra rares, and omit reverse foils, unmodeled rarities, accessories, promos, taxes and selling costs. The first tracked printing supplies each card’s value. A higher rarity can share a pack with another hit.</p>
-    <p>MSRP uses reference prices for standard formats, without claiming availability. Use your offer for local discounts. The set plan compares up to 144 packs of each single format, then fills missing cards with singles. Duplicate resale is excluded. Ownership counts one copy per catalog entry, any finish.</p>
+    <p>MSRP uses reference prices for standard formats, without claiming availability. Use your offer for local discounts. The set plan compares every mix of available formats up to 144 packs, then fills missing cards with singles. Duplicate resale is excluded. Ownership counts one copy per catalog entry, any finish.</p>
     <a href="https://tcgrate.com/pokemon/pull-rates/" target="_blank" rel="noreferrer">Pull rates ↗</a>
+    {' · '}<a href="https://pullnomics.com/guides/pokemon-tcg-pull-rates-by-set" target="_blank" rel="noreferrer">English set data ↗</a>
+    {sid&&japanese.has(sid)&&<a href="https://wooprtcg.com.au/guides/japanese-pokemon-pull-rates-box-guarantees"> · Japanese box estimates ↗</a>}
     {sid==='23237'&&<> · <a href="https://www.pokebeach.com/2023/09/scarlet-violet-151-complete-set-guide-card-images-products-demigod-packs-store-giveaways-and-more" target="_blank" rel="noreferrer">151 product details ↗</a></>}
   </details>
 }
@@ -28,9 +32,9 @@ function Basis({retail,set}:{retail:boolean;set:(v:boolean)=>void}){
 }
 function PackList({retail,set}:{retail:boolean;set:(v:boolean)=>void}){
   const {sets,book,go}=useApp()
-  const [sort,order]=useState('return')
+  const [sort,order]=useEntry('sort','return')
   const list=useMemo(()=>Object.keys(rates).flatMap(sid=>{
-    if(retail&&printStatus(sid))return []
+    if(japanese.has(sid)||retail&&printStatus(sid))return []
     const model=plan(sets.get(sid)||[],book,sid,retail)
     const offer=model.options[0]
     if(!offer)return []
@@ -51,25 +55,38 @@ function PackList({retail,set}:{retail:boolean;set:(v:boolean)=>void}){
     <p className="labHint">Best cost per pack for each modeled set. Return uses average pull value before fees. Even a high average can come from a handful of very rare cards.</p>
     <div className="labRows">
     {list.map((o,i)=><button className="labRow" key={o.sid} onClick={()=>go('lab/set/'+o.sid)}>
-      <em>{String(i+1).padStart(2,'0')}</em><Photo p={o.p}/><div><strong>{o.p.set}</strong>{printStatus(o.sid)&&<small>{printStatus(o.sid)}</small>}<small>{o.name} · {o.packs} {o.packs===1?'pack':'packs'}</small>
+      <em>{String(i+1).padStart(2,'0')}</em><Photo p={o.p}/><div><strong>{o.p.set}</strong>{partial(o.sid)&&<small>Partial odds · lower bound</small>}{printStatus(o.sid)&&<small>{printStatus(o.sid)}</small>}<small>{o.name} · {o.packs} {o.packs===1?'pack':'packs'}</small>
         <div className="labTrack"><i style={{width:Math.min(100,100*o.returnRate)+'%'}}/></div></div>
       <Metric name="Cost / pack" value={money(Math.round(o.price/o.packs))}/><Metric name="Value / pack" value={money(o.model.ev)}/><Metric name="Return" value={pct(o.returnRate)}/><ChevronRight size={16}/>
     </button>)}</div><Reference/>
   </>
 }
+function ShoppingList({need}:{need:Product[]}){
+  const [show,toggle]=useState(false)
+  const {notice}=useApp()
+  const lines=need.map(p=>'1 '+p.name+' ['+p.code+'] '+p.number.split('/')[0]).join('\n')
+  return <div className="shopping"><button className="primary" onClick={async()=>{
+    toggle(true)
+    try{await navigator.clipboard.writeText(lines);notice('Missing cards copied')}catch{notice('Select and copy the list below')}
+  }}>Buy the missing singles · {need.length}</button>
+  {show&&<><p>Paste into TCGplayer Mass Entry. Select the correct Pokémon language, check unmatched cards, finishes and shipping, then add to your cart there.</p>
+    <textarea aria-label="Missing singles" readOnly onFocus={e=>e.target.select()} value={lines}/>
+    <a href="https://www.tcgplayer.com/massentry" target="_blank" rel="noreferrer">Open TCGplayer Mass Entry ↗</a></>}</div>
+}
 function SetPlanner({sid,retail,set}:{sid:string;retail:boolean;set:(v:boolean)=>void}){
   const {sets,book,open,go,products}=useApp()
-  const [ask,price]=useState(''),[count,packs]=useState('1')
+  const [ask,price]=useEntry('ask',''),[count,packs]=useEntry('packs','1')
   const list=sets.get(sid)||[]
   const retired=printStatus(sid)
-  const model=plan(list,book,sid,retail&&!retired,{price:inputMoney(ask)??0,packs:Number(count)})
+  const model=plan(list,book,sid,retail&&!retired&&list.some(p=>formats[p.id]?.retail>0),{price:inputMoney(ask)??0,packs:Number(count)})
   const {need,best,singles,total}=model
   const [filter,search]=useState('')
   const matches=Array.from(sets.entries()).filter(([,v])=>v.some(p=>p.type!=='sealed')&&v[0].set.toLowerCase().includes(filter.toLowerCase())).sort((a,b)=>a[1][0].set.localeCompare(b[1][0].set))
   return <>
-    <div className="labControls"><input type="search" placeholder="Find a set" aria-label="Find a set" value={filter} onChange={e=>search(e.target.value)}/>{!retired&&rates[sid]&&<Basis retail={retail} set={set}/>}</div>
+    <div className="labControls"><input type="search" placeholder="Find a set" aria-label="Find a set" value={filter} onChange={e=>search(e.target.value)}/>{!retired&&list.some(p=>formats[p.id]?.retail>0)&&<Basis retail={retail} set={set}/>}</div>
     {filter&&<div className="labMatches">{matches.slice(0,12).map(([k,v])=><button key={k} onClick={()=>go('lab/set/'+k)}>{v[0].set} · {v[0].code}</button>)}{!matches.length&&'No sets found.'}</div>}
     <div className="labPanel">
+      {list.length>0&&<div className="planPhoto"><Photo p={need[0]||list[0]} big/></div>}
       <small>{total-need.length} of {total} owned · {need.length} missing</small>
       <h2>{list[0]?.set}</h2>
       {retired&&<><strong className="printNote">{retired}</strong><p>Only resale or actual offers are used for this set.</p>
@@ -77,16 +94,20 @@ function SetPlanner({sid,retail,set}:{sid:string;retail:boolean;set:(v:boolean)=
         {list.filter(p=>formats[p.id]?.retail>0).map(p=><p key={p.id}>{p.name} · {money(formats[p.id].retail)}</p>)}</details>}</>}
       <div className="labTrack"><i style={{width:pct(total?(total-need.length)/total:0)}}/></div>
       <div className="labMetrics"><Metric name="Buy singles" value={money(singles)}/><Metric name="Lowest estimate" value={money(best.total)}/><Metric name="Expected savings" value={money(singles-best.total)}/></div>
-      <strong className="labDecision">{!need.length?'Set complete':!model.options.length?'Singles estimate only':best.qty?best.qty+' × '+best.name+' then buy missing singles':'Buy the missing singles'}</strong>
-      <p>{!need.length?'Every catalog entry is represented.':!model.options.length?'No supported pack odds or product prices for this selection.':best.qty?best.newCards.toFixed(1)+' expected new cards. Allow '+money(best.remaining)+' for remaining singles.':'Opening sealed products costs more on average than the missing cards they replace.'}</p>
+      <strong className="labDecision">{!need.length?'Set complete':!model.options.length?'Singles estimate only':best.qty?best.packs+' packs, then singles':'Singles cost less'}</strong>
+      {best.mix.length>0&&<ol className="mix">{best.mix.map(({item,qty})=><li key={item.id}>{qty} × {item.name} · {money(qty*item.price)}</li>)}<li>Recheck your pulls, then buy the remaining singles · ~{money(best.remaining)}</li></ol>}
+      {partial(sid)&&<p>Partial estimate using only the pull tiers listed below. Other hits may reduce the singles budget.</p>}
+      {japanese.has(sid)&&<p>Standard Japanese box estimate of three Art Rares in 30 packs. Sealed box pulls are correlated. Enter your own price below.</p>}
+      <p>{!need.length?'Every catalog entry is represented.':!model.options.length?rates[sid]?'Enter a local pack or box price below to compare it with singles.':'Only singles are priced here. Set-specific pull odds are unverified.':best.qty?best.newCards.toFixed(1)+' expected new cards. Allow '+money(best.remaining)+' for remaining singles.':'Opening sealed products costs more on average than the missing cards they replace.'}</p>
       {model.unpriced>0&&<p>{model.unpriced} missing cards have no quote and are excluded from totals.</p>}
+      {!!need.length&&<ShoppingList need={need}/>}
       <button className="link" onClick={()=>go('sets/'+sid)}>View full set <ArrowUpRight size={15}/></button>
     </div>
     {rates[sid]&&<>
       <h3>Compare a local offer</h3>
       <div className="labFields"><Field name="Box or pack price ($)" value={ask} set={price}/><Field name="Packs of this set" value={count} set={packs}/></div>
       {ask&&!model.options.some(o=>o.id===0)&&<p>Enter a positive price and 1–144 whole packs.</p>}
-      <h3>Open one product, then buy singles</h3>
+      {!!model.options.length&&<h3>Open one product, then buy singles</h3>}
       {model.options.map(o=><button className="labFormat" key={o.id} disabled={!o.id} onClick={()=>o.id&&open(products.get(o.id)!)}>
         <div><strong>{o.name}</strong><small>{money(o.price)} · {o.packs} packs · {pct(o.returnRate)} return</small></div>
         <Metric name="Pull value" value={money(o.ev)}/><Metric name="New cards" value={o.newCards.toFixed(1)}/><Metric name="Finish total" value={money(o.total)}/>
@@ -97,7 +118,7 @@ function SetPlanner({sid,retail,set}:{sid:string;retail:boolean;set:(v:boolean)=
     </>}
     {rates[sid]&&<Reference sid={sid}/>}
     <h3>Missing singles · {need.length}</h3>
-    {need.map(p=><button className="labSingle" key={p.id} onClick={()=>open(p)}><span>{p.name} · {p.number}</span><strong>{money(quote(p))}</strong></button>)}
+    {need.map(p=><button className="labSingle" key={p.id} onClick={()=>open(p)}><Photo p={p}/><span>{p.name} · {p.number}</span><strong>{money(quote(p))}</strong></button>)}
   </>
 }
 function Credit(){
@@ -113,10 +134,12 @@ function Grade({card,printing,snap}:{card:Product;printing?:string;snap?:Row}){
     <div className="labPanel">
       <button className="gradeArt" onClick={()=>open(card)}><Photo p={card} big/></button>
       <small>{card.set} · {card.number}</small><h2>{card.name}</h2>
+      {snap&&<div className="gemStat"><span style={{background:'conic-gradient(var(--orange) '+pct(snap.gems/snap.total)+',var(--line) 0)'}}/><div><strong>{pct(snap.gems/snap.total)}</strong><small>PSA gem rate</small></div></div>}
       {snap?<p><a target="_blank" rel="noreferrer" href={snap.url}>{snap.provider?'Sales detail':'Last Sold'} ↗ · {snap.date}</a><br/>{snap.gems.toLocaleString()} PSA 10s / {snap.total.toLocaleString()} graded. {snap.provider?<><br/><Credit/><br/>Population {snap.popDate}<br/>Latest PSA 9 sale {snap.nineDate} · {snap.nineSales} sales<br/>Latest PSA 10 sale {snap.tenDate} · {snap.tenSales} sales</>:'Historical snapshot. Verify before submitting.'}</p>:<p>Enter recent PSA sales for this exact printing and your gem estimate.</p>}
     </div>
     <div>
       {verdict?<div className="labPanel" aria-live="polite">
+        <div className="outcomes">{['Raw','PSA 9','PSA 10'].map((name,i)=><div key={name}><small>{name}</small><div><i style={{width:100*([a,b,c][i]||0)/Math.max(a||0,b||0,c||0,1)+'%'}}/></div><b>{money(Number.isFinite([a,b,c][i])?[a,b,c][i]:undefined)}</b></div>)}</div>
         <small>Expected difference vs. selling raw</small>
         <h2 className={verdict.gain>0?'up':'down'}>{signed(verdict.gain)}</h2>
         <strong>{verdict.gain>0?'Grading has the higher estimate':'Keep it raw'}</strong>
@@ -129,18 +152,10 @@ function Grade({card,printing,snap}:{card:Product;printing?:string;snap?:Row}){
 }
 function Grades({id,printing}:{id:string;printing?:string}){
   const {products,all,go,book,info}=useApp()
-  const [grades,update]=useState<Record<string,Row>>(bundled)
-  const [limit,more]=useState(35)
-  useEffect(()=>{
-    if(!info?.release)return
-    const ctl=new AbortController()
-    fetch('./feed/guide.json?release='+encodeURIComponent(info.release),{signal:ctl.signal}).then(r=>r.json()).then(data=>{
-      if(data.grades&&Object.keys(data.grades).length>=Object.keys(bundled).length)update(data.grades)
-    }).catch(()=>{})
-    return ()=>ctl.abort()
-  },[info?.release])
+  const grades=usePrices()
+  const [limit,more]=useEntry('limit',35)
   const card=products.get(+id)
-  const [q,search]=useState('')
+  const [q,search]=useEntry('query','')
   const owned=new Set(book.lots.map(l=>l.product))
   const picks=Object.keys(grades).map(k=>products.get(+k)!).filter(Boolean).sort((a,b)=>Number(owned.has(b.id))-Number(owned.has(a.id))||(quote(b)??0)-(quote(a)??0))
   const found=q?[...new Set([...findProducts(picks,q,'all',16),...findProducts(all,q,'all',40)])].filter(p=>p.type!=='sealed').slice(0,22):picks.slice(0,limit)
@@ -161,8 +176,8 @@ function Grades({id,printing}:{id:string;printing?:string}){
 }
 function SetPicker(){
   const {go,book,sets}=useApp()
-  const [q,search]=useState('')
-  const [limit,more]=useState(24)
+  const [q,search]=useEntry('query','')
+  const [limit,more]=useEntry('limit',24)
   const owned=new Set(book.lots.map(l=>l.product))
   const matches=[...sets.entries()].flatMap(([id,entries])=>{
     const cards=entries.filter(c=>c.type!=='sealed')
@@ -170,14 +185,14 @@ function SetPicker(){
     const {set,code,type}=cards[0]
     if(![set,code,id].join(' ').toLowerCase().includes(q.trim().toLowerCase()))return []
     const count=cards.filter(c=>owned.has(c.id)).length
-    return [{id,set,code,type,count,total:cards.length,pinned:book.pins?.includes(id)??false,supported:!!rates[id]}]
+    return [{art:cards.reduce((a,b)=>(quote(a)??0)>(quote(b)??0)?a:b),id,set,code,type,count,total:cards.length,pinned:book.pins?.includes(id)??false,supported:!!rates[id]}]
   }).sort((a,b)=>Number(b.pinned)-Number(a.pinned)||b.count/b.total-a.count/a.total||Number(b.supported)-Number(a.supported)||a.set.localeCompare(b.set))
   return <>
     <h3>Choose a set</h3>
     <p>Pinned sets come first, then your most complete sets.</p>
     <input aria-label="Find a set" className="labSearch" type="search" placeholder="Set name or code" value={q} onChange={e=>search(e.target.value)}/>
     {matches.slice(0,limit).map(m=><button className="labSingle" key={m.id} onClick={()=>go('lab/set/'+m.id)}>
-      <span><strong>{m.pinned?'★ ':''}{m.set}</strong><small>{m.type==='en'?'EN':'JP'} · {m.code} · {m.supported?'Packs + singles':'Singles'} {printStatus(m.id)}</small></span>
+      <Photo p={m.art}/><span><strong>{m.pinned?'★ ':''}{m.set}</strong><small>{m.type==='en'?'EN':'JP'} · {m.code} · {japanese.has(m.id)?'Enter pack price · AR only':m.supported?'Packs + singles':'Singles'} {printStatus(m.id)}</small></span>
       <span>{m.count}/{m.total}</span>
     </button>)}
     {!matches.length&&<p>No matching sets.</p>}

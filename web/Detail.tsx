@@ -1,3 +1,4 @@
+import {Comparison} from './HoldingHistory.tsx'
 import { printStatus } from './planner.ts'
 import { useState, useEffect } from 'react'
 import { Plus, ArrowUpRight, RefreshCw, Copy } from 'lucide-react'
@@ -140,10 +141,10 @@ export function Detail({ p, initial }: { p: Product; initial?: string }) {
             set={period}
           />
         </div>
-        {mode === 'loading' && !points.length ? <div className="skeleton" /> : <Chart data={points} />}
+        {mode === 'loading' && !points.length ? <div className="skeleton" /> : p.type==='sealed'?<Chart data={points}/>:<Comparison key={v} id={p.id} raw={variant[1]} days={days} data={points}/>}
         {points.length > 1 && (
           <div className="priceRange">
-            {(['Low', 'Median', 'High'] as const).map((label, i) => {
+            {(['Market low', 'Market median', 'Market high'] as const).map((label, i) => {
               const prices = points.map((x) => x[1]).sort((a, b) => a - b),
                 mid = (prices.length - 1) / 2
               const value = [

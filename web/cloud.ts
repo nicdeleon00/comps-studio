@@ -118,6 +118,7 @@ export function useCloud() {
         else commit({ ...latest, conflict: result })
       } else commit({ session, snap: result })
       issue('')
+      return true
     } catch (e) {
       issue(
         e instanceof Error && !(e instanceof TypeError)

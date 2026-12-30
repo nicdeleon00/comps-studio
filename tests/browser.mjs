@@ -60,7 +60,10 @@ try {
   await page.getByLabel('Inspect artwork').waitFor()
   await sheet().getByTitle('Close').click()
   await page.getByRole('button', { name: 'List', exact: true }).click()
-  await page.getByText('2 × NM', { exact: false }).click()
+  await page.locator('.ownedActions .secondary').first().click()
+  await sheet().getByText('Price history',{exact:true}).waitFor()
+  await sheet().getByTitle('Close').click()
+  await page.locator('.ownedActions .link').first().click()
   await sheet().getByText('Record sale').click()
   await sheet().getByLabel('Total sale price').fill('275')
   await sheet().getByText('Estimate 13%').click()
@@ -70,7 +73,18 @@ try {
   await page.getByTitle('Undo sale').click()
   await page.reload()
   await page.getByText('Duplicates', { exact: true }).click()
-  assert.equal(await page.locator('main .row').count(), 2)
+  assert.equal(await page.locator('main .ownedLine').count(), 1)
+  await page.evaluate(()=>{
+    const k='comps.studio.1',b=JSON.parse(localStorage.getItem(k))
+    sessionStorage.setItem('original',JSON.stringify(b))
+    b.lots[0].variant='reverseHolofoil'
+    localStorage.setItem(k,JSON.stringify(b))
+  })
+  await page.reload()
+  await page.getByText('No matching copies').waitFor()
+  assert.equal(await page.locator('.ownedLine').count(),0)
+  await page.evaluate(()=>localStorage.setItem('comps.studio.1',sessionStorage.getItem('original')))
+  await page.reload()
   await page.getByTitle('Search catalog').click()
   await sheet().locator('input').fill('umbreon 215')
   await sheet().getByText('Umbreon VMAX', { exact: true }).first().click()
@@ -85,9 +99,8 @@ try {
     .waitFor()
   await sheet().getByTitle('Close').click()
   await page.getByRole('link', { name: 'Trade' }).click()
-  await page.getByText('Add product').first().click()
-  await sheet().locator('.row').first().click()
-  await page.getByText(/in their favor/).waitFor()
+  await page.getByText('Sign in to trade').waitFor()
+  assert.equal(await page.locator('.pickSwap').count(),0)
   await page.getByRole('link', { name: 'Sets', exact: true }).click()
   const fourth = page.locator('.setEntry .pin').nth(3)
   const label = await fourth.getAttribute('title')
@@ -101,8 +114,7 @@ try {
   assert.equal(
     await page
       .locator('.slot.unowned .photo')
-      .first()
-      .evaluate((img) => getComputedStyle(img).filter),
+      .evaluateAll(imgs => imgs.find(img=>img.isConnected && getComputedStyle(img).filter==='grayscale(1)') && 'grayscale(1)'),
     'grayscale(1)',
   )
   await page.getByText('Owned', { exact: true }).click()

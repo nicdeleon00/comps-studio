@@ -1,0 +1,85 @@
+
+.photo.sealed{background:transparent;object-fit:contain}
+[data-theme=dark] .photo.sealed{filter:url(#packArt) drop-shadow(0 8px 9px #0004);background:transparent}
+[data-theme=dark] .tile:has(.sealed){isolation:isolate}
+.ownedLine,.ownedActions,.historyControls,.dealBar,.peers,.gemStat,.stockChoices{display:flex;align-items:center;gap:14px}
+.ownedLine{border-bottom:1px solid var(--line)}
+.ownedLine .row{flex:1;min-width:0;border:0;padding-block:14px}
+.ownedLine .row :is(.photo,.missing){width:clamp(62px,7vw,92px);border-radius:5px}
+.ownedLine .row strong{font-size:17px}
+.ownedActions{padding-inline:12px}
+.historyPanel,.exchangeGrid>section,.deskIntro,.desk .exchange,.gradeSplit .labFields{border:1px solid var(--line);background:var(--panel);border-radius:16px;padding:clamp(14px,2vw,26px);min-width:0}
+.historyPanel{margin:20px 0}
+.historyPanel summary{font:600 21px var(--type);cursor:pointer}
+.historyControls,.dealBar{justify-content:space-between;flex-wrap:wrap;margin:16px 0}
+.historyControls select{max-width:100%;min-width:0;width:min(460px,100%)}
+.comparison,.exchangeGrid{display:grid;gap:10px;grid-template-columns:repeat(3,minmax(0,1fr));margin:16px 0 8px}
+.comparison button,.peers button,.stockChoices button{padding:11px 12px;background:var(--paper);border-radius:10px;border:1px solid var(--line);text-align:left;color:var(--ink);transition:background .2s,border-color .2s}
+.comparison strong{display:block;font-size:clamp(14px,1.55vw,22px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.comparison button:disabled{opacity:.55}
+:is(.comparison,.stockChoices,.peers) button[aria-pressed=true],.desk .picked,.desk .pickSwap:hover{border-color:var(--orange);background:color-mix(in srgb,var(--orange) 7%,var(--paper))}
+.chart svg,.stockLine{touch-action:pan-y;cursor:crosshair;overflow:visible}
+.chart .axis{justify-content:space-between;gap:8px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+.chart .axis b{color:var(--ink);font-size:15px}
+.historyPanel .chart svg{height:clamp(138px,15vw,212px)}
+.stockChoices,.peers{flex-wrap:wrap;padding:16px 0;gap:7px}
+.stockChoices button{font-size:13px;display:flex;align-items:center;gap:10px}
+.stockChoices b{color:var(--orange)}
+.restockGraph .stockLine{margin-block:10px}
+.exchangeGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.desk{max-width:1050px;margin:auto}
+.deskIntro{margin:28px auto;padding:clamp(24px,6vw,80px);background:radial-gradient(ellipse at top right,color-mix(in srgb,var(--orange) 16%,transparent),transparent 74%),var(--panel)}
+.deskIntro svg{color:var(--orange);margin-bottom:32px}
+.deskIntro p,.desk>p{max-width:58ch;line-height:1.65;color:var(--sub)}
+.desk input{width:100%;margin-block:14px}
+.swapList{max-height:430px;overflow:auto;overscroll-behavior:contain}
+.desk :is(.pickSwap,.picked){display:block;width:100%;text-align:left;border:1px solid var(--line);border-radius:12px;padding:14px;margin:8px 0;background:var(--paper)}
+.desk .swapCard{display:flex;align-items:center;gap:16px;min-width:0}
+.desk .swapCard :is(.photo,.missing){width:64px;flex:none}
+.desk .swapCard small{display:block;color:var(--sub);margin-top:6px}
+.desk .picked{text-align:center;color:var(--orange);border-color:var(--orange)}
+.desk .picked .swapCard{flex-direction:column;padding:16px;color:var(--ink)}
+.desk .picked .swapCard :is(.photo,.missing){width:min(62%,190px);box-shadow:0 12px 20px #0003}
+.dealBar{padding:18px 0;border-block:1px solid var(--line)}
+.desk .exchange{display:grid;gap:14px;margin:12px 0}
+.collectorLab .labSingle :is(.photo,.missing){width:48px;flex:none}
+.labSingle span:first-of-type{flex:1}
+.planPhoto{float:right;width:clamp(60px,13%,110px);margin:0 0 14px 14px;transform:rotate(4deg)}
+.labPanel .labTrack{clear:both}
+.mix{padding-left:22px;line-height:1.9}
+.mix li::marker{color:var(--orange);font-weight:bold}
+.shopping{margin-block:18px}
+.shopping textarea{width:100%;height:144px;display:block;margin:14px 0;background:var(--paper);color:var(--ink);padding:10px;font:13px var(--mono)}
+.gradeSplit .labPanel:first-child{background:radial-gradient(ellipse at 40% 12%,color-mix(in srgb,var(--orange) 12%,var(--panel)),var(--panel) 60%)}
+.gradeSplit .gradeArt .photo{width:auto;max-width:100%;aspect-ratio:5/7;margin:auto;object-fit:cover;border-radius:5%;filter:drop-shadow(0 13px 15px #0004)}
+.gradeSplit .labPanel h2{font-size:clamp(26px,3vw,39px);overflow-wrap:anywhere}
+.gradeSplit .labMetrics{flex-wrap:wrap}
+.gradeSplit .labFields input{background:var(--paper)}
+.gemStat{padding-block:14px;border-block:1px solid var(--line);clear:both}
+.gemStat span{width:46px;height:46px;border-radius:50%;mask:radial-gradient(transparent 50%,black 53%)}
+.gemStat strong{font-size:23px}
+.outcomes{padding-bottom:16px;margin-bottom:20px;border-bottom:1px solid var(--line)}
+.outcomes>div{display:grid;grid-template-columns:56px 1fr minmax(70px,auto);align-items:center;gap:10px;margin-bottom:12px;font-size:14px}
+.outcomes>div>div{height:9px;border-radius:6px;background:var(--line)}
+.outcomes i{display:block;height:100%;border-radius:6px;background:var(--sub)}
+.outcomes>div:nth-child(2) i{background:var(--orange)}
+.outcomes>div:nth-child(3) i{background:var(--green)}
+.outcomes b{text-align:right}
+@media(prefers-reduced-motion:no-preference){
+.chart svg,.stockLine,.outcomes i,.labTrack i{animation:revealGraph .55s cubic-bezier(.2,.65,.3,1) both}
+.bars button i,.bars button span{transform-origin:bottom;animation:riseBar .36s ease-out both}
+@keyframes revealGraph{from{clip-path:inset(-10% 100% -10% -10%)}to{clip-path:inset(-10% -10% -10% -10%)}}
+@keyframes riseBar{from{transform:scaleY(0)}}
+}
+@media(max-width:720px){
+.exchangeGrid{grid-template-columns:1fr}
+.ownedLine{display:block;padding-bottom:8px}
+.ownedActions{justify-content:flex-end}
+.comparison{gap:5px}
+.comparison button{padding:8px 6px}
+.ownedLine .numeric{max-width:31%;overflow-wrap:anywhere}
+.stockChoices{flex-wrap:nowrap;overflow-x:auto;scroll-snap-type:x proximity}
+.stockChoices button{flex:none;scroll-snap-align:start;max-width:200px}
+.desk .sectionHead{flex-wrap:wrap}
+.historyControls select{width:100%}
+}

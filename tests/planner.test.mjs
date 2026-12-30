@@ -40,3 +40,17 @@ test('Patterned and reverse-only products never inflate base slots',()=>{
   assert.equal(mixed.singles,model(set).singles+30000)
   assert.equal(mixed.excluded,model(set).excluded+2)
 })
+
+test('Mixed purchases minimize total expected spend including residual singles',()=>{
+  const base=set.find(p=>p.rarity==='Common')
+  const cards=Array.from({length:8},(_,i)=>({...base,id:900000+i,variants:[['normal',1]]}))
+  const pack={...base,type:'sealed',id:901001,name:'Demo Booster Pack',variants:[['sealed',.45]]}
+  const blister={...pack,id:901002,name:'Demo 3-Pack Blister',variants:[['sealed',1.1]]}
+  const result=plan([...cards,pack,blister],emptyBook(),'23237',false)
+  let optimal=Infinity
+  for(let a=0;a<=144;a++)for(let b=0;b*3+a<=144;b++)
+    optimal=Math.min(optimal,45*a+110*b+800-Math.round(800*(1-.5**(a+3*b))))
+  assert.equal(result.best.total,optimal)
+  assert.equal(result.best.mix.length,2)
+  assert.equal(result.best.mix.reduce((s,m)=>s+m.item.packs*m.qty,0),result.best.packs)
+})

@@ -2,10 +2,25 @@ import type { Product, Book } from './model.ts'
 import { quote } from './model.ts'
 import guide from '../public/feed/guide.json' with { type: 'json' }
 
-export type Grade = {nine:number; ten:number; total:number; gems:number; date:string;url:string;provider?:string;popDate?:string;nineDate?:string;tenDate?:string;nineSales?:number;tenSales?:number}
+export type Grade = {history?:[string,number,number][];nine:number; ten:number; total:number; gems:number; date:string;url:string;provider?:string;popDate?:string;nineDate?:string;tenDate?:string;nineSales?:number;tenSales?:number}
 export const grades:Record<string,Grade> = guide.grades
 export const formats:Record<string,{packs:number;retail:number}>=guide.packs
 export const rates:Record<string,number[]> = guide.rates
+// Pullnomics per-set data, Sword & Shield columns are V, VMAX, full art.
+const older:Record<string,number[]>={2701:[8,23.5,25],2754:[9,19,32],2807:[0,30,27],2848:[9,16.5,36.5],2906:[11,26.5,26],2948:[7.5,0,19],3040:[7.5,0,50.5],3118:[8.5,0,51],3170:[8.5,0,48],17688:[8,0,0]}
+export const japanese=new Set('23598 23600 23602 23603 23604 23605 23606 23607 23608 23609 23610 23611 23612 23613 23614 23615 23777 24173 24260 24310'.split(' '))
+Object.assign(rates,older,{24587:[0,11,9,80,1400],24655:[4.5,12,9.5,82.5,975],24688:[5,12,10,102.5,1315],24722:[4.5,0,5.5,20.5,0],24831:[5,12.5,10,85,1185]})
+for(const id of japanese)rates[id]=[10]
+export const partial=(sid:string)=>!!older[sid]||japanese.has(sid)||['24722','24587'].includes(sid)
+export function format(p:Product){
+  if(formats[p.id])return formats[p.id]
+  if(p.type!=='sealed'||!rates[p.setID])return
+  const name=p.name
+  if(/case|display|center|set of|costco/i.test(name))return
+  const special=['2754','17688'].includes(p.setID)
+  const count=/ Booster Pack$/.test(name)?1:/ Booster Box$/.test(name)?36:/ Booster Bundle$/.test(name)?6:/ 3[- ]Pack Blister/.test(name)?3:/ 2[- ]Pack Blister/.test(name)?2:/ Elite Trainer Box( \[.*\])?$/.test(name)&&p.setID!=='24722'?special?10:older[p.setID]?8:9:0
+  if(count)return {packs:count,retail:0}
+}
 export function printStatus(id:string) {
   if(guide.outOfPrint.includes(id))return 'Out of print'
   if(guide.historical.includes(id))return 'Historical MSRP · print status unconfirmed'
@@ -30,18 +45,28 @@ export function plan(all:Product[],book:Book,sid:string,retail:boolean,custom?:{
   const r=rates[sid]
   const slots:Record<string,number>={}
   if(r){
-    const names=['Double Rare','Ultra Rare','Illustration Rare','Special Illustration Rare','Hyper Rare']
-    r.forEach((n,i)=>{if(n) slots[names[i]]=1/n})
-    slots['Mega Hyper Rare']=slots['Hyper Rare']
-    slots.Common=4
-    slots.Uncommon=3
-    slots.Rare=1-slots['Double Rare']-slots['Ultra Rare']
+    if(japanese.has(sid))slots['Art Rare']=.1
+    else {
+      const names=older[sid]?['Pokémon V','VMAX','Full art']:['Double Rare','Ultra Rare','Illustration Rare','Special Illustration Rare','Hyper Rare']
+      r.forEach((n,i)=>{if(n)slots[names[i]]=1/n})
+      if(!older[sid]&&sid!=='24722'){
+        slots['Mega Hyper Rare']=slots['Hyper Rare']
+        slots.Common=4
+        slots.Uncommon=3
+        if(r[0]&&r[1])slots.Rare=1-slots['Double Rare']-slots['Ultra Rare']
+      }
+    }
+  }
+  function tier(c:Product){
+    if(!older[sid])return c.rarity
+    if(c.rarity!=='Ultra Rare')return ''
+    return /\(Full Art\)$/.test(c.name)?'Full art':/ VMAX$/.test(c.name)?'VMAX':/ V$/.test(c.name)?'Pokémon V':''
   }
   // Separate numbered variants can share a rarity with ordinary cards. Their
   // reverse slot odds are unknown, so keep them in singles but out of the draw.
   const eligible=cards.filter(c=>!c.name.includes(' Ball Pattern)') && c.variants[0]?.[0]!=='reverseHolofoil')
   const rows=Object.entries(slots).flatMap(([rarity,weight])=>{
-    const group=eligible.filter(c=>c.rarity===rarity)
+    const group=eligible.filter(c=>tier(c)===rarity)
     if(!weight||!group.length)return []
     const missing=group.filter(c=>!owned.has(c.id))
     const chance=Math.min(1,weight/group.length)
@@ -57,23 +82,35 @@ export function plan(all:Product[],book:Book,sid:string,retail:boolean,custom?:{
     }
     return {newCards,avoided:Math.round(avoided)}
   }
-  let best={name:'Singles only',total:singles,packs:0,qty:0,newCards:0,remaining:singles}
+  let best={mix:[] as {item:Offer;qty:number}[],name:'Singles only',total:singles,packs:0,qty:0,newCards:0,remaining:singles}
   const options:Offer[]=[]
   function offer(id:number,name:string,price:number,packs:number){
     if(!r||price<=0||!Number.isSafeInteger(packs)||packs<1||packs>144)return
     const hit=expected(packs)
     options.push({id,name,price,packs,...hit,ev:Math.round(ev*packs),returnRate:ev*packs/price,total:price+singles-hit.avoided})
-    for(let qty=1;qty*packs<=144;qty++){
-      const {newCards,avoided}=expected(qty*packs)
-      const remaining=singles-avoided,total=price*qty+remaining
-      if(total<best.total) best={qty,name,total,remaining,newCards,packs:qty*packs}
-    }
   }
   for(const p of all){
-    const f=formats[p.id]
+    const f=format(p)
     if(f && p.type==='sealed')offer(p.id,p.name,retail&&!printStatus(sid)?f.retail:quote(p)??0,f.packs)
   }
   if(custom)offer(0,'Your offer',custom.price,custom.packs)
+  // Minimum cost for every reachable pack count.
+  const cost=Array<number>(145).fill(Infinity),last:Offer[]=[]
+  cost[0]=0
+  for(let n=1;n<=144;n++){
+    for(const item of options){
+      const candidate=cost[n-item.packs]+item.price
+      if(candidate<cost[n]){cost[n]=candidate;last[n]=item}
+    }
+    if(!Number.isFinite(cost[n]))continue
+    const {newCards,avoided}=expected(n)
+    const remaining=singles-avoided,total=remaining+cost[n]
+    if(total>=best.total)continue
+    const counts=new Map<Offer,number>()
+    for(let k=n;k>0;k-=last[k].packs)counts.set(last[k],(counts.get(last[k])||0)+1)
+    const mix=[...counts].map(([item,qty])=>({item,qty})).sort((a,b)=>a.item.price/a.item.packs-b.item.price/b.item.packs)
+    best={mix,name:mix[0].item.name,qty:mix[0].qty,total,packs:n,newCards,remaining}
+  }
   options.sort((a,b)=>b.returnRate-a.returnRate)
-  return {options,ev:Math.round(ev),singles,need,rows,best,total:cards.length,unpriced:need.filter(p=>!quote(p)).length,excluded:cards.length-eligible.filter(p=>slots[p.rarity]).length}
+  return {options,ev:Math.round(ev),singles,need,rows,best,total:cards.length,unpriced:need.filter(p=>!quote(p)).length,excluded:cards.length-eligible.filter(p=>slots[tier(p)]).length}
 }

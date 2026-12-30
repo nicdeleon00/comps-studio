@@ -1,3 +1,4 @@
+import {link} from './routes.ts'
 import { pages, studio, inventory } from './host.ts'
 import { useEffect, useState, useRef } from 'react'
 import { LocateFixed, ChartNoAxesCombined, Star, Bell } from 'lucide-react'
@@ -213,7 +214,7 @@ function ShopDetail({
   function chooseProduct(id: string) {
     pick(id)
     select(undefined)
-    history.replaceState(null, '', '#stock/' + shop.id + '/' + id)
+    history.replaceState(history.state, '', link('stock/' + shop.id + '/' + id))
   }
   const [days, range] = useState('1')
   const active = shop.items.find((i) => i.upc === upc)!
@@ -261,22 +262,10 @@ function ShopDetail({
             set={range}
           />
         </div>
-        <label>
-          Product
-          <select
-            aria-label="Product"
-            value={upc}
-            onChange={(e) => {
-              chooseProduct(e.target.value)
-            }}
-          >
-            {shop.items.map((i) => (
-              <option key={i.upc} value={i.upc}>
-                {i.name}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="stockChoices" role="group" aria-label="Product">
+          {shop.items.map(i=><button key={i.upc} aria-pressed={upc===i.upc} onClick={()=>chooseProduct(i.upc)}>{i.name}<b>{i.history?.at(-1)?.[1]??'—'}</b></button>)}
+        </div>
+        <strong>{active.name}</strong>
         <div className="graphHead">
           <span>
             <b>{point?.[1] ?? '—'}</b> reported
@@ -284,7 +273,13 @@ function ShopDetail({
           {point && short(point[0])}
         </div>
         <svg
-          className="stockLine"
+          className="stockLine" key={days+upc} tabIndex={0}
+          onKeyDown={e=>{
+            if(!points.length||!['ArrowLeft','ArrowRight'].includes(e.key))return
+            e.preventDefault()
+            const i=points.findIndex(t=>t[0]===point?.[0])
+            select(points[Math.max(0,Math.min(points.length-1,i+(e.key==='ArrowLeft'?-1:1)))][0])
+          }}
           viewBox="0 0 600 175"
           role="img"
           aria-label={active.name + ' reported units over time'}
@@ -299,6 +294,8 @@ function ShopDetail({
           {[0, 0.5, 1].map((v) => (
             <path d={'M12 ' + y(max * v) + 'H588'} key={v} stroke="var(--line)" />
           ))}
+          {point&&<line x1={x(point[0])} x2={x(point[0])} y1="10" y2="156" stroke="var(--sub)" strokeDasharray="4 5"/>}
+          <text x="12" y="16" fill="var(--sub)" fontSize="15">{max} units</text>
           <path
             d={points
               .map(
@@ -541,7 +538,7 @@ function useFavorites(token?: string) {
         <div className="favoriteList">
           {saved.stores.map((s) => (
             <div key={s.id}>
-              <a href={'#stock/' + s.id}>
+              <a href={link('stock/' + s.id)}>
                 {s.address} <small>#{s.id}</small>
               </a>
               {star(s)}
@@ -760,7 +757,7 @@ export function Stock({ token, storeId, product }: FavoriteProps) {
     .filter((s) => s.items.length)
   return (
     <section className="stock">
-      <a href="#discover" className="link">
+      <a href={link('discover')} className="link">
         ← Discover
       </a>
       <p className="eyebrow">Dollar General · Pokémon</p>
@@ -879,7 +876,7 @@ export function Stock({ token, storeId, product }: FavoriteProps) {
             </p>
             <div className="favLine">
               <h3>
-                <a className="storeLink" href={'#stock/' + s.id}>
+                <a className="storeLink" href={link('stock/' + s.id)}>
                   {s.address}
                   <small>
                     <ChartNoAxesCombined size={15} /> View inventory history →
@@ -890,7 +887,7 @@ export function Stock({ token, storeId, product }: FavoriteProps) {
             </div>
             {s.items.map((i) => (
               <a
-                href={'#stock/' + s.id + '/' + i.upc}
+                href={link('stock/' + s.id + '/' + i.upc)}
                 key={i.upc}
                 className="reading"
                 data-status={status(i, now)}

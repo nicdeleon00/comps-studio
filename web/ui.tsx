@@ -7,7 +7,7 @@ import type { Market } from './feed.ts'
 import { asset } from './feed.ts'
 
 export type Panel =
-  'account' | 'settings' | 'search' | 'tradeGive' | 'tradeGet' | 'deals' | 'movers' | 'alerts' | null
+  'account' | 'settings' | 'search' | 'deals' | 'movers' | 'alerts' | null
 type Shared = Market & {
   book: Book
   save: (b: Book, why?: string) => void
@@ -38,7 +38,13 @@ export function Photo({ p, big = false }: { p: Product; big?: boolean }) {
           : 'https://tcgplayer-cdn.tcgplayer.com/product/' + p.id + (big ? '_400w' : '_200w') + '.jpg'
       }
       alt={p.name}
-      onError={() => set(p.id)}
+      onError={e=>{
+        const img=e.currentTarget
+        if(p.type==='sealed'&&img.dataset.retry!==String(p.id)){
+          img.dataset.retry=String(p.id)
+          img.src='https://tcgplayer-cdn.tcgplayer.com/product/'+p.id+(big?'_200w':'_400w')+'.jpg'
+        }else set(p.id)
+      }}
       loading={big ? 'eager' : 'lazy'}
     />
   )
@@ -210,11 +216,18 @@ export function Chart({ data, tiny = false }: { data: Point[]; tiny?: boolean })
     <div className={(tiny ? 'spark' : 'chart') + (values.at(-1)! >= values[0] ? ' up' : ' down')}>
       {!tiny && (
         <div className="axis">
-          <span>{data[i][0]}</span>
+          <span>{data[i][0]}</span><span>Low {money(cents(low))} · High {money(cents(high))}</span>
           <b>{money(cents(data[i][1]))}</b>
         </div>
       )}
       <svg
+        tabIndex={tiny?undefined:0}
+        onKeyDown={e=>{
+          if(!tiny&&['ArrowLeft','ArrowRight'].includes(e.key)){
+            e.preventDefault()
+            set(Math.max(0,Math.min(i+(e.key==='ArrowLeft'?-1:1),data.length-1)))
+          }
+        }}
         viewBox="0 0 400 106"
         role="img"
         aria-label={'Price from ' + money(cents(values[0])) + ' to ' + money(cents(values.at(-1)))}
@@ -233,6 +246,7 @@ export function Chart({ data, tiny = false }: { data: Point[]; tiny?: boolean })
             <stop offset="1" stopColor="currentColor" stopOpacity="0" />
           </linearGradient>
         </defs>
+        {!tiny&&[8,52,96].map(y=><line key={y} y1={y} y2={y} x2="400" stroke="currentColor" opacity=".15" strokeDasharray="3 5"/>)}
         <path fill={'url(#' + id + ')'} d={path + ' L400 106 L0 106Z'} />
         <path
           stroke="currentColor"

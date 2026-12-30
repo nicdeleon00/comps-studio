@@ -1,3 +1,4 @@
+import {link,useEntry} from './routes.ts'
 import { printStatus } from './planner.ts'
 import { useState, useRef } from 'react'
 import {
@@ -202,8 +203,8 @@ export function Discover() {
         <Movers />
       </div>
       <div className="researchLinks">
-      <a className="nearby" href="#lab/packs"><span>Collector lab <small>Open · Grade · Complete</small></span><span>Compare <ArrowUpRight size={16}/></span></a>
-      <a className="nearby" href="#stock">
+      <a className="nearby" href={link('lab/packs')}><span>Collector lab <small>Open · Grade · Complete</small></span><span>Compare <ArrowUpRight size={16}/></span></a>
+      <a className="nearby" href={link('stock')}>
         <span>
           Dollar General <small>76134 · Fort Worth</small>
         </span>{' '}
@@ -299,8 +300,8 @@ export function Sets({ id }: { id?: string }) {
       </button>
     )
   }
-  const [q, setQ] = useState(''),
-    [filter, set] = useState('all')
+  const [q, setQ] = useEntry('q',''),
+    [filter, set] = useEntry('filter','all')
   const list = sets.get(id || '')
   if (list) {
     const owned = new Set(book.lots.map((l) => l.product))
