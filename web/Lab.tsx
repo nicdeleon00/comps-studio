@@ -11,15 +11,16 @@ import './lab.css'
 const pct=(ratio:number)=>(ratio*100).toFixed(1)+'%'
 const signed=(n:number)=>(n>0?'+':'')+money(n)
 function Reference({sid}:{sid?:string}){
+  const jp=sid==='23599'||!!sid&&japanese.has(sid)
   return <details className="labNotes"><summary>How to read these estimates</summary>
     <p>Return is the average gross market value of modeled pulls divided by the product price. A few expensive cards can pull this average far above a typical opening. It isn’t the probability of making money.</p>
-    <p>We assume independent packs and equal odds within each rarity. Standard Scarlet & Violet packs use four commons and three uncommons. Basic ten-card models count only five commons and three uncommons. Partial estimates omit unverified hits. We approximate the rare slot after double and ultra rares, and omit reverse foils, unmodeled rarities, accessories, promos, taxes and selling costs. The first tracked printing supplies each card’s value. A higher rarity can share a pack with another hit.</p>
+    {jp?<p>We model independent packs with equal chances within the specified rarity. Sealed box pulls can be correlated. Other slots and bonuses are excluded, so this estimate only covers part of the pack.</p>:<p>We assume independent packs and equal odds within each rarity. Standard Scarlet & Violet packs use four commons and three uncommons. Basic ten-card models count only five commons and three uncommons. Partial estimates omit unverified hits. We approximate the rare slot after double and ultra rares, and omit reverse foils, unmodeled rarities, accessories, promos, taxes and selling costs. The first tracked printing supplies each card’s value. A higher rarity can share a pack with another hit.</p>}
     <p>MSRP uses reference prices for standard formats, without claiming availability. Use your offer for local discounts. The set plan compares every mix of available formats up to 144 packs, then fills missing cards with singles. Duplicate resale is excluded. Ownership counts one copy per catalog entry, any finish.</p>
-    <a href="https://bulbapedia.bulbagarden.net/wiki/Pull_ratio" target="_blank" rel="noreferrer">Pack structure ↗</a> · <a href="https://tcgrate.com/pokemon/pull-rates/" target="_blank" rel="noreferrer">Pull rates ↗</a>
-    {' · '}<a href="https://pullnomics.com/guides/pokemon-tcg-pull-rates-by-set" target="_blank" rel="noreferrer">English set data ↗</a>
+    {!jp&&<><a href="https://bulbapedia.bulbagarden.net/wiki/Pull_ratio" target="_blank" rel="noreferrer">Pack structure ↗</a> · <a href="https://tcgrate.com/pokemon/pull-rates/" target="_blank" rel="noreferrer">Pull rates ↗</a>
+    {' · '}<a href="https://pullnomics.com/guides/pokemon-tcg-pull-rates-by-set" target="_blank" rel="noreferrer">English set data ↗</a></>}
     {sid&&vintage.has(sid)&&<a href="https://www.elitefourum.com/t/wotc-chat-logs-from-feb-2000-to-nov-2000-q-a-w-employees/16872/1" target="_blank" rel="noreferrer"> · WotC foil odds ↗</a>}
-    {sid==='23599'&&<a href="https://www.kaikancards.com/en/pages/japanse-versie/sv2a" target="_blank" rel="noreferrer"> · Japanese 151 estimates ↗</a>}
-    {sid&&japanese.has(sid)&&<a href="https://wooprtcg.com.au/guides/japanese-pokemon-pull-rates-box-guarantees"> · Japanese box estimates ↗</a>}
+    {sid==='23599'&&<a href="https://www.kaikancards.com/en/pages/japanse-versie/sv2a" target="_blank" rel="noreferrer">Japanese 151 estimates ↗</a>}
+    {sid&&japanese.has(sid)&&<a href="https://wooprtcg.com.au/guides/japanese-pokemon-pull-rates-box-guarantees" target="_blank" rel="noreferrer">Japanese box estimates ↗</a>}
     {sid==='23237'&&<> · <a href="https://www.pokebeach.com/2023/09/scarlet-violet-151-complete-set-guide-card-images-products-demigod-packs-store-giveaways-and-more" target="_blank" rel="noreferrer">151 product details ↗</a></>}
   </details>
 }
@@ -101,7 +102,7 @@ function SetPlanner({sid,retail,set}:{sid:string;retail:boolean;set:(v:boolean)=
         {list.filter(p=>formats[p.id]?.retail>0).map(p=><p key={p.id}>{p.name} · {money(formats[p.id].retail)}</p>)}</details>}</>}
       <div className="labTrack"><i style={{width:pct(total?(total-need.length)/total:0)}}/></div>
       <div className="labMetrics"><Metric name="Buy singles" value={money(singles)}/><Metric name="Lowest estimate" value={money(best.total)}/><Metric name="Expected savings" value={money(singles-best.total)}/></div>
-      <strong className="labDecision">{!need.length?'Set complete':!model.options.length?'Singles estimate only':best.qty?best.packs+' packs, then singles':'Singles cost less'}</strong>
+      <strong className="labDecision">{!need.length?'Set complete':!model.options.length?'Singles estimate only':best.qty?best.packs+(best.packs===1?' pack':' packs')+', then singles':'Singles cost less'}</strong>
       {best.mix.length>0&&<ol className="mix">{best.mix.map(({item,qty})=><li key={item.id}>{qty} × {item.name} · {money(qty*item.price)}</li>)}<li>Recheck your pulls, then buy the remaining singles · ~{money(best.remaining)}</li></ol>}
       {basic.has(sid)&&<p>Only common and uncommon slots are modeled for this set. Rare and special hits may change the cheapest choice.</p>}
       {!basic.has(sid)&&partial(sid)&&<p>Partial estimate using only the pull tiers listed below. Other hits may reduce the singles budget.</p>}
@@ -119,7 +120,7 @@ function SetPlanner({sid,retail,set}:{sid:string;retail:boolean;set:(v:boolean)=
       {ask&&!model.options.some(o=>o.id===0)&&<p>Enter a positive price and 1–144 whole packs.</p>}
       {!!model.options.length&&<h3>Open one product, then buy singles</h3>}
       {model.options.map(o=><button className="labFormat" key={o.id} disabled={!o.id} onClick={()=>o.id&&open(products.get(o.id)!)}>
-        <div><strong>{o.name}</strong><small>{money(o.price)} · {o.packs} packs · {pct(o.returnRate)} return</small></div>
+        <div><strong>{o.name}</strong><small>{money(o.price)} · {o.packs} {o.packs===1?'pack':'packs'} · {pct(o.returnRate)} return</small></div>
         <Metric name="Pull value" value={money(o.ev)}/><Metric name="New cards" value={o.newCards.toFixed(1)}/><Metric name="Finish total" value={money(o.total)}/>
       </button>)}
       <details className="labNotes"><summary>Inside a pack · {money(model.ev)} estimated</summary>
