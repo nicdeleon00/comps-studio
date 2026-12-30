@@ -16,7 +16,7 @@ GitHub Pages hosts the website and all market feeds. Supabase runs stock automat
 
 ## Collection history
 
-Viewing holdings records a private daily UTC snapshot of raw, graded and sealed values. Graded holdings use saved values. Snapshots include changes to the inventory and exclude unpriced copies. Guests save on-device, members sync across devices. The trend appears after two observation dates. The price history for each individual product is separate. PSA charts use weeks in which both grades have supported medians, plus dated subsequent checks.
+A remote job and visits to holdings record a private daily UTC snapshot of raw, graded and sealed values. Graded holdings use saved values. Snapshots include changes to the inventory and exclude unpriced copies. Guests save on-device, members sync across devices. The trend appears after two observation dates. The price history for each individual product is separate. PSA charts use weeks in which both grades have supported medians, plus dated subsequent checks.
 
 ## Collector lab
 

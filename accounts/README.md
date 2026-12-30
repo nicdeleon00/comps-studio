@@ -28,3 +28,5 @@ The public price workflow never receives passwords, personal libraries or trade 
 ## Bundle and valuation release
 
 For databases installed before this release, apply upgrade-bundles.sql once. New installations already include it in studio.sql. The migration preserves single-card offers, hides multi-card offers from legacy clients and checks ownership and visibility again before transferring any copies. Snapshots are private. Clients send the current library revision and amounts in cents, and the database assigns the UTC date.
+
+Install daily.sql once after the condition-price shards are live and pg_net and pg_cron are enabled. Both UTC attempts update the same private daily value. No member identifiers are sent to GitHub.

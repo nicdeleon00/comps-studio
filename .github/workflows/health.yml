@@ -35,6 +35,10 @@ jobs:
           const guide=await read('guide')
           assert(Object.keys(guide.grades).length>=167,'Lost grading coverage')
           assert(Date.now()-Date.parse(guide.sync?.lastSuccess)<72*3600000,'No recent PSA updates')
+          for(let shard=0;shard<16;shard++){
+            const values=await read('values-'+shard)
+            assert(values.index===shard && values.release===status.release && Object.keys(values.items).length>1000,'Stale portfolio prices')
+          }
           const board=await read('board')
           assert.equal(new Set(board.movers).size,12,'Incomplete movers')
           assert((await read('deals')).items.length>0,'Empty deals')

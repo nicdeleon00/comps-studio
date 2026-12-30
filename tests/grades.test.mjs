@@ -34,3 +34,12 @@ test('Weekly charts keep only matching cards and weeks with two supported PSA me
  data.grades['PSA 10'][0].basis='last'
  assert.deepEqual(pairedHistory(123,row,data),[])
 })
+
+test('Backfill coverage has only sorted distinct weekly pairs and a current observation',()=>{
+ const covered=Object.values(grades).filter(g=>g.history?.length>1)
+ assert(covered.length>=17)
+ for(const g of covered){
+   assert.deepEqual(g.history.at(-1),[g.date,g.nine,g.ten])
+   assert(g.history.every(([d,a,b],i)=>a>0&&b>0&&(i===0||g.history[i-1][0]<d)))
+ }
+})

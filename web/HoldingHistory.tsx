@@ -106,6 +106,6 @@ export function Portfolio({cloud}:{cloud:Cloud}){
     {line.length>1?<><p>{last>first?'+':''}{money(Math.round((last-first)*100))} since {line[0][0]} · {line.length} observations</p><Chart key={view+days} data={line}/></>:<>
     <div className="allocation">{(['raw','graded','sealed'] as const).map(k=><i key={k} style={{width:100*mark[k]/Math.max(1,value(mark,'total'))+'%'}}/>)}</div>
     <small>First observation · {day}. The trend line starts with a second day.</small></>}
-    <p>Daily snapshots when viewed · Includes purchases and sales. Graded copies use saved values. {mark.missing?mark.missing+' unpriced copies excluded.':''} {account?'Private to your account.':'Saved on this device.'}</p>
+    <p>{account?'Daily automatic snapshots':'Daily snapshots when viewed'} · Includes purchases and sales. Graded copies use saved values. {mark.missing?mark.missing+' unpriced copies excluded.':''} {account?'Private to your account.':'Saved on this device.'}</p>
   </section>
 }
