@@ -117,6 +117,7 @@ struct Catalog {
     var series: [Int: [String: [Sample]]] = [:]
     var timestamp = Date.distantPast
     var release = ""
+    var guide=GuideData.shared
 
     func currentLine(_ item: Item) -> [Sample] {
         guard let line = series[item.id]?[item.variants[0].id],let end = line.last?.date,

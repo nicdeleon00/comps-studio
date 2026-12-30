@@ -128,16 +128,6 @@
     ]
   },
   "grades": {
-    "517045": {
-      "sid": "23237",
-      "no": "199",
-      "nine": 308.98,
-      "ten": 1096,
-      "date": "2026-12-28",
-      "gems": 29201,
-      "total": 108553,
-      "url": "https://lastsold.com/en/sets/151/charizard-ex-199/psa-10"
-    },
     "502556": {
       "sid": "23237",
       "no": "168",
@@ -147,16 +137,6 @@
       "gems": 9081,
       "total": 40469,
       "url": "https://lastsold.com/en/sets/151/charmander-168/psa-10"
-    },
-    "550258": {
-      "sid": "23473",
-      "no": "214",
-      "nine": 207.86,
-      "ten": 571.29,
-      "date": "2026-12-29",
-      "gems": 10298,
-      "total": 23989,
-      "url": "https://lastsold.com/en/sets/twilight-masquerade/greninja-ex-214/psa-10"
     },
     "509980": {
       "sid": "23228",
@@ -168,15 +148,15 @@
       "total": 59461,
       "url": "https://lastsold.com/en/sets/obsidian-flames/charizard-ex-223/psa-10"
     },
-    "534919": {
-      "sid": "23353",
-      "no": "232",
-      "nine": 701.11,
-      "ten": 2204,
-      "date": "2026-12-24",
-      "gems": 16986,
-      "total": 53029,
-      "url": "https://lastsold.com/en/sets/paldean-fates/mew-ex-232/psa-10"
+    "517045": {
+      "sid": "23237",
+      "no": "199",
+      "nine": 308.98,
+      "ten": 1096,
+      "date": "2026-12-28",
+      "gems": 29201,
+      "total": 108553,
+      "url": "https://lastsold.com/en/sets/151/charizard-ex-199/psa-10"
     },
     "517048": {
       "sid": "23237",
@@ -188,6 +168,26 @@
       "total": 51524,
       "url": "https://lastsold.com/en/sets/151/zapdos-ex-202/psa-10"
     },
+    "534919": {
+      "sid": "23353",
+      "no": "232",
+      "nine": 701.11,
+      "ten": 2204,
+      "date": "2026-12-24",
+      "gems": 16986,
+      "total": 53029,
+      "url": "https://lastsold.com/en/sets/paldean-fates/mew-ex-232/psa-10"
+    },
+    "535085": {
+      "sid": "23353",
+      "no": "233",
+      "nine": 131.74,
+      "ten": 321.27,
+      "date": "2026-10-25",
+      "gems": 9541,
+      "total": 22564,
+      "url": "https://lastsold.com/en/sets/paldean-fates/gardevoir-ex-233/psa-10"
+    },
     "535090": {
       "sid": "23353",
       "no": "234",
@@ -197,6 +197,16 @@
       "gems": 16722,
       "total": 42619,
       "url": "https://lastsold.com/en/sets/paldean-fates/charizard-ex-234/psa-10"
+    },
+    "550258": {
+      "sid": "23473",
+      "no": "214",
+      "nine": 207.86,
+      "ten": 571.29,
+      "date": "2026-12-29",
+      "gems": 10298,
+      "total": 23989,
+      "url": "https://lastsold.com/en/sets/twilight-masquerade/greninja-ex-214/psa-10"
     },
     "567418": {
       "sid": "23537",
@@ -237,9 +247,23 @@
       "gems": 37350,
       "total": 62353,
       "url": "https://lastsold.com/en/sets/phantasmal-flames/mega-charizard-x-ex-125/psa-10"
+    },
+    "676102": {
+      "sid": "24541",
+      "no": "290",
+      "nine": 348.63,
+      "ten": 727.49,
+      "date": "2026-12-28",
+      "gems": 8875,
+      "total": 14203,
+      "url": "https://lastsold.com/en/sets/ascended-heroes/mega-dragonite-ex-290/psa-10"
     }
   },
   "packs": {
+    "476451": {
+      "packs": 1,
+      "retail": 449
+    },
     "476452": {
       "packs": 36,
       "retail": 16164
@@ -248,23 +272,7 @@
       "packs": 6,
       "retail": 2694
     },
-    "476451": {
-      "packs": 1,
-      "retail": 449
-    },
     "478273": {
-      "packs": 1,
-      "retail": 449
-    },
-    "493975": {
-      "packs": 36,
-      "retail": 16164
-    },
-    "496914": {
-      "packs": 6,
-      "retail": 2694
-    },
-    "493976": {
       "packs": 1,
       "retail": 449
     },
@@ -272,7 +280,23 @@
       "packs": 9,
       "retail": 4999
     },
+    "493975": {
+      "packs": 36,
+      "retail": 16164
+    },
+    "493976": {
+      "packs": 1,
+      "retail": 449
+    },
+    "496914": {
+      "packs": 6,
+      "retail": 2694
+    },
     "496927": {
+      "packs": 1,
+      "retail": 449
+    },
+    "501256": {
       "packs": 1,
       "retail": 449
     },
@@ -284,29 +308,45 @@
       "packs": 6,
       "retail": 2694
     },
-    "501256": {
-      "packs": 1,
-      "retail": 449
-    },
     "501264": {
       "packs": 9,
       "retail": 4999
-    },
-    "534087": {
-      "packs": 1,
-      "retail": 449
     },
     "502000": {
       "packs": 6,
       "retail": 2694
     },
-    "504467": {
-      "packs": 1,
-      "retail": 0
+    "502001": {
+      "packs": 3,
+      "retail": 1499
+    },
+    "502005": {
+      "packs": 16,
+      "retail": 11999
     },
     "503313": {
       "packs": 9,
       "retail": 4999
+    },
+    "504467": {
+      "packs": 1,
+      "retail": 0
+    },
+    "512820": {
+      "packs": 6,
+      "retail": 2694
+    },
+    "512821": {
+      "packs": 36,
+      "retail": 16164
+    },
+    "512822": {
+      "packs": 1,
+      "retail": 449
+    },
+    "517210": {
+      "packs": 1,
+      "retail": 449
     },
     "522699": {
       "packs": 2,
@@ -324,10 +364,6 @@
       "packs": 2,
       "retail": 999
     },
-    "522706": {
-      "packs": 2,
-      "retail": 999
-    },
     "522703": {
       "packs": 2,
       "retail": 999
@@ -340,7 +376,7 @@
       "packs": 2,
       "retail": 999
     },
-    "522708": {
+    "522706": {
       "packs": 2,
       "retail": 999
     },
@@ -348,33 +384,9 @@
       "packs": 2,
       "retail": 999
     },
-    "502001": {
-      "packs": 3,
-      "retail": 1499
-    },
-    "502005": {
-      "packs": 16,
-      "retail": 11999
-    },
-    "512821": {
-      "packs": 36,
-      "retail": 16164
-    },
-    "512820": {
-      "packs": 6,
-      "retail": 2694
-    },
-    "512822": {
-      "packs": 1,
-      "retail": 449
-    },
-    "517210": {
-      "packs": 1,
-      "retail": 449
-    },
-    "528771": {
-      "packs": 6,
-      "retail": 2694
+    "522708": {
+      "packs": 2,
+      "retail": 999
     },
     "528038": {
       "packs": 1,
@@ -384,11 +396,7 @@
       "packs": 9,
       "retail": 4999
     },
-    "536225": {
-      "packs": 36,
-      "retail": 16164
-    },
-    "541017": {
+    "528771": {
       "packs": 6,
       "retail": 2694
     },
@@ -396,15 +404,19 @@
       "packs": 1,
       "retail": 449
     },
+    "534087": {
+      "packs": 1,
+      "retail": 449
+    },
+    "536225": {
+      "packs": 36,
+      "retail": 16164
+    },
     "538787": {
       "packs": 1,
       "retail": 449
     },
-    "543846": {
-      "packs": 36,
-      "retail": 16164
-    },
-    "543852": {
+    "541017": {
       "packs": 6,
       "retail": 2694
     },
@@ -416,7 +428,31 @@
       "packs": 9,
       "retail": 4999
     },
+    "543846": {
+      "packs": 36,
+      "retail": 16164
+    },
+    "543852": {
+      "packs": 6,
+      "retail": 2694
+    },
     "544170": {
+      "packs": 1,
+      "retail": 449
+    },
+    "557331": {
+      "packs": 1,
+      "retail": 449
+    },
+    "557345": {
+      "packs": 6,
+      "retail": 2694
+    },
+    "557350": {
+      "packs": 9,
+      "retail": 4999
+    },
+    "557352": {
       "packs": 1,
       "retail": 449
     },
@@ -424,23 +460,11 @@
       "packs": 36,
       "retail": 16164
     },
-    "557345": {
-      "packs": 6,
-      "retail": 2694
-    },
-    "732728": {
-      "packs": 6,
-      "retail": 2694
-    },
-    "557331": {
+    "565602": {
       "packs": 1,
       "retail": 449
     },
-    "557350": {
-      "packs": 9,
-      "retail": 4999
-    },
-    "557352": {
+    "565604": {
       "packs": 1,
       "retail": 449
     },
@@ -452,29 +476,9 @@
       "packs": 6,
       "retail": 2694
     },
-    "679564": {
-      "packs": 6,
-      "retail": 2694
-    },
-    "565604": {
-      "packs": 1,
-      "retail": 449
-    },
     "565630": {
       "packs": 9,
       "retail": 4999
-    },
-    "565602": {
-      "packs": 1,
-      "retail": 449
-    },
-    "600518": {
-      "packs": 6,
-      "retail": 2694
-    },
-    "678555": {
-      "packs": 6,
-      "retail": 2694
     },
     "593294": {
       "packs": 1,
@@ -484,23 +488,15 @@
       "packs": 9,
       "retail": 4999
     },
-    "610931": {
-      "packs": 36,
-      "retail": 16164
-    },
-    "610953": {
+    "600518": {
       "packs": 6,
       "retail": 2694
-    },
-    "610935": {
-      "packs": 1,
-      "retail": 449
     },
     "610930": {
       "packs": 9,
       "retail": 4999
     },
-    "623628": {
+    "610931": {
       "packs": 36,
       "retail": 16164
     },
@@ -508,25 +504,37 @@
       "packs": 1,
       "retail": 449
     },
-    "624679": {
-      "packs": 36,
-      "retail": 16164
+    "610935": {
+      "packs": 1,
+      "retail": 449
     },
-    "625670": {
+    "610953": {
       "packs": 6,
       "retail": 2694
     },
-    "624683": {
-      "packs": 1,
-      "retail": 449
+    "623628": {
+      "packs": 36,
+      "retail": 16164
     },
     "624676": {
       "packs": 9,
       "retail": 4999
     },
+    "624679": {
+      "packs": 36,
+      "retail": 16164
+    },
+    "624683": {
+      "packs": 1,
+      "retail": 449
+    },
     "624684": {
       "packs": 1,
       "retail": 449
+    },
+    "625670": {
+      "packs": 6,
+      "retail": 2694
     },
     "630431": {
       "packs": 6,
@@ -540,6 +548,10 @@
       "packs": 9,
       "retail": 4999
     },
+    "630689": {
+      "packs": 9,
+      "retail": 4999
+    },
     "630696": {
       "packs": 6,
       "retail": 2694
@@ -548,49 +560,49 @@
       "packs": 1,
       "retail": 0
     },
-    "630689": {
-      "packs": 9,
-      "retail": 4999
-    },
     "644298": {
       "packs": 36,
       "retail": 16164
-    },
-    "644362": {
-      "packs": 6,
-      "retail": 2694
-    },
-    "644352": {
-      "packs": 1,
-      "retail": 449
     },
     "644300": {
       "packs": 36,
       "retail": 16164
     },
+    "644352": {
+      "packs": 1,
+      "retail": 449
+    },
     "644354": {
       "packs": 1,
       "retail": 449
     },
-    "654137": {
-      "packs": 36,
-      "retail": 16164
-    },
-    "654160": {
+    "644362": {
       "packs": 6,
       "retail": 2694
-    },
-    "654144": {
-      "packs": 1,
-      "retail": 449
     },
     "654136": {
       "packs": 9,
       "retail": 4999
     },
+    "654137": {
+      "packs": 36,
+      "retail": 16164
+    },
+    "654144": {
+      "packs": 1,
+      "retail": 449
+    },
     "654145": {
       "packs": 1,
       "retail": 449
+    },
+    "654160": {
+      "packs": 6,
+      "retail": 2694
+    },
+    "668496": {
+      "packs": 9,
+      "retail": 4999
     },
     "668541": {
       "packs": 6,
@@ -600,9 +612,13 @@
       "packs": 1,
       "retail": 0
     },
-    "668496": {
-      "packs": 9,
-      "retail": 4999
+    "679564": {
+      "packs": 6,
+      "retail": 2694
+    },
+    "732728": {
+      "packs": 6,
+      "retail": 2694
     }
   }
 }

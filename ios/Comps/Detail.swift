@@ -275,7 +275,7 @@ struct ZoomSheet: View {
 }
 
 
-private struct GuideData:Decodable {
+struct GuideData:Decodable {
     struct Grade:Decodable {let nine,ten:Double;let gems,total:Int;let date,url:String}
     struct Format:Decodable {let packs,retail:Int}
     let grades:[String:Grade]
@@ -303,7 +303,7 @@ private struct PackMath {
     let plan:String
     let budget:Int
     init(_ catalog:Catalog,_ book:Book,_ sid:String,_ retail:Bool,_ custom:Int?=nil) {
-        let config=GuideData.shared
+        let config=catalog.guide
         let all=catalog.sets[sid,default:[]].compactMap{catalog.items[$0]}
         let cards=all.filter{$0.type != .sealed}
         let owned=Set(book.lots.map{$0.product})
@@ -385,7 +385,7 @@ struct BuyingGuide:View {
             }.pickerStyle(.segmented)
             if grade {
                 Section("Graded sales snapshots") {
-                    ForEach(GuideData.shared.grades.keys.sorted(),id:\.self) { key in
+                    ForEach(store.catalog.guide.grades.keys.sorted(),id:\.self) { key in
                         if let item=store.catalog.items[Int(key) ?? 0] {
                             NavigationLink { GradePlan(item:item,raw:item.price) } label:{
                                 HStack {Art(item:item).frame(width:46,height:64)
@@ -398,7 +398,7 @@ struct BuyingGuide:View {
                 Text("Open any card to enter your own graded sales.").font(.footnote)
             } else {
                 Toggle("Use reference MSRP",isOn:$retail)
-                let picks=GuideData.shared.rates.keys.compactMap{PackMath(store.catalog,store.book,$0,retail).options.first}.sorted{$0.ratio>$1.ratio}
+                let picks=store.catalog.guide.rates.keys.compactMap{PackMath(store.catalog,store.book,$0,retail).options.first}.sorted{$0.ratio>$1.ratio}
                 Section("Best modeled return per set") {
                     ForEach(picks) { pick in
                         NavigationLink { SetPlan(setID:pick.item.setID,retail:retail) } label:{
@@ -459,6 +459,7 @@ struct SetPlan:View {
     }
 }
 struct GradePlan:View {
+    @EnvironmentObject private var store:Store
     let item:Item
     let raw:Int?
     @State private var nine=""
@@ -472,7 +473,7 @@ struct GradePlan:View {
         HStack{Text(title);Spacer();TextField("Enter",text:bind).keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width:95)}
     }
     var body:some View {
-        let snap=GuideData.shared.grades[String(item.id)]
+        let snap=store.catalog.guide.grades[String(item.id)]
         Form {
             Section{
                 HStack{Art(item:item).frame(width:68,height:96);VStack(alignment:.leading){Text(item.name).bold();Text(item.caption).font(.caption);Text(usd(raw)+" raw")}}
@@ -493,6 +494,11 @@ struct GradePlan:View {
                     Text(gain>0 ? "Grade · +"+usd(gain) : "Keep raw · "+usd(gain)).font(.title3.bold())
                     LabeledContent("PSA 9 difference",value:usd(Int(Double(a-raw)*net)-c))
                     LabeledContent("PSA 10 difference",value:usd(Int(Double(b-raw)*net)-c))
+                    if b>a {
+                        let needed=Double(raw-a)+Double(c)/net+Double(a-l)*Double(d)/10000
+                        let rate=max(0.0,100*needed/Double(b-a))
+                        LabeledContent("Break-even gem rate",value:rate>100-Double(d)/100 ? "Unreachable" : String(format:"%.1f%%",rate))
+                    }
                     Text("Population rates reflect submitted copies. Grade risk, costs and fees are editable estimates. The remaining probability is PSA 9.").font(.footnote)
                 } else {Text("Enter all prices and valid percentages. A raw quote is required.")}
             }
