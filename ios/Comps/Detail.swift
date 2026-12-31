@@ -112,7 +112,7 @@ struct DetailScreen: View {
                 if store.book.watch[String(item.id)] != nil { targetEditor }
                 if waiting && history.isEmpty { ProgressView("Loading prices") }
                 else if item.type == .sealed {HistoryChart(data:history).id(key)}
-                else {PriceComparison(raw:history,price:run.market,grade:store.catalog.guide.grades[String(item.id)]).id(key)}
+                else {PriceComparison(raw:history,price:run.market,grade:store.grade(item.id),item:item).id(key)}
                 if offline { Text("Offline. Showing saved data when available.").font(.caption).foregroundStyle(.secondary) }
                 if !run.conditions.isEmpty {
                     Divider()
@@ -299,6 +299,38 @@ struct GuideData:Decodable {
         let provider,popDate,nineDate,tenDate:String?
         var rate:String { String(format:"%.1f%%",100*Double(gems)/Double(total)) }
     }
+    struct Reference:Decodable {
+        let id,date,popDate:String
+        let count:Int
+        let ten:Double
+        var source:URL {URL(string:"https://price.cardz.game/api/v1/cards/"+id)!}
+        struct Daily:Decodable {
+            struct Point:Decodable {let at:String;let priceUsd:Double?;let priceStatus:String?}
+            let id:String
+            let historyDaily:[Point]
+        }
+        func history() async throws -> [Sample] {
+            guard id.range(of:"^c[a-z0-9]{8,40}$",options:.regularExpression) != nil else {return []}
+            let data=try await Catalog.download(source.absoluteString)
+            let response=try JSONDecoder().decode(Daily.self,from:data)
+            guard response.id==id else{return []}
+            let formatter=Catalog.dayFormatter()
+            var days=[Date:Int]()
+            for p in response.historyDaily where p.priceStatus=="ready" {
+                if let d=formatter.date(from:String(p.at.prefix(10))),let v=p.priceUsd,v>0,v<10000000 {
+                    days[d]=Int((100*v).rounded())
+                }
+            }
+            return days.map{Sample(date:$0.key,cents:$0.value)}.sorted{$0.date<$1.date}
+        }
+    }
+    struct Benchmark:Decodable {
+        let date:String
+        let tracked,total,gems:Int
+        var rate:String {String(format:"%.1f%%",Double(gems)*100/Double(total))}
+    }
+    var references:[String:Reference]?=nil
+    var setRates:[String:Benchmark]?=nil
     struct Sync:Decodable {let day:String;let accepted:Int}
     var sync:Sync?=nil
     var outOfPrint:[String]?=nil
@@ -450,6 +482,10 @@ func verifyPlanner(_ catalog:Catalog,book:Book) {
     let jp=PackMath(catalog,book,"23599",false)
     precondition(jp.options.contains{$0.n==20 && $0.item.code=="SV2a"})
     precondition(PackMath(catalog,book,"23608",false).options.contains{$0.n==30})
+    let guide=GuideData.shared
+    precondition((guide.references?.count ?? 0)>2000 && (guide.setRates?.count ?? 0)>100)
+    precondition(guide.references?["517045"]?.id=="c40cf02c7783852e4")
+    precondition((guide.setRates?["23237"]?.total ?? 0) > 0)
     let result=PackMath(catalog,book,"23237",false)
     precondition(result.options.contains{$0.n==16} && result.options.contains{$0.n==9})
     precondition(catalog.guide.grades.count>=167 && catalog.guide.printStatus("604")=="Out of print")
@@ -476,14 +512,21 @@ struct BuyingGuide:View {
                 return a.ratio>b.ratio
             }
     }
+    private var gradeKeys:Set<String>{
+        Set(store.catalog.guide.grades.keys).union(store.catalog.guide.references?.keys.map{$0} ?? []).union(store.checkedGrades.keys)
+    }
     private var gradedItems:[Item] {
-        let data=store.catalog.guide.grades
+        let data=gradeKeys
         let tokens=simplified(query).split(separator:" ").map(String.init)
         let owned=Set(store.book.lots.map{$0.product})
-        return data.keys.compactMap{store.catalog.items[Int($0) ?? 0]}.filter{ item in
-            tokens.allSatisfy{item.key.contains($0)}
+        let options:[Item]=tokens.isEmpty ? data.compactMap{store.catalog.items[Int($0) ?? 0]} : Array(store.catalog.items.values)
+        return options.filter{ item in
+            guard item.type != .sealed else{return false}
+            return tokens.allSatisfy{item.key.contains($0)}
         }.sorted{a,b in
             if owned.contains(a.id) != owned.contains(b.id) {return owned.contains(a.id)}
+            let aFull=store.grade(a.id) != nil,bFull=store.grade(b.id) != nil
+            if aFull != bFull {return aFull}
             return (a.price ?? 0)>(b.price ?? 0)
         }
     }
@@ -499,11 +542,14 @@ struct BuyingGuide:View {
                     if let sync=store.catalog.guide.sync {
                         Text("Daily rotation · \(sync.accepted) updated on \(sync.day). Check each card’s date.").font(.caption)
                     }
+                    Link("CARDZ Market Cap · matched PSA 10 references",destination:URL(string:"https://price.cardz.game/data")!)
+                    Link("CC BY 4.0",destination:URL(string:"https://creativecommons.org/licenses/by/4.0/")!)
+                    Text("Paired PSA prices · "+String(store.catalog.guide.grades.count)+". Search all cards for live checks.").font(.caption)
                     TextField("Filter by name, number or set",text:$query)
                 }
-                Section("PSA comparisons · \(store.catalog.guide.grades.count) cards") {
+                Section("PSA prices · \(gradeKeys.count) cards") {
                     ForEach(gradedItems){ item in
-                        if let row=store.catalog.guide.grades[String(item.id)] {
+                        if let row=store.grade(item.id) {
                             NavigationLink { GradePlan(item:item,raw:item.price) } label:{
                                 HStack {Art(item:item).frame(width:46,height:64)
                                     VStack(alignment:.leading,spacing:3){
@@ -514,6 +560,10 @@ struct BuyingGuide:View {
                                         Text((row.provider ?? "Last Sold")+" · "+row.date).font(.caption2).foregroundStyle(.secondary)
                                     }
                                 }
+                            }
+                        } else {
+                            NavigationLink { GradePlan(item:item,raw:item.price) } label:{
+                                ReferenceRow(item:item,ref:store.catalog.guide.references?[String(item.id)])
                             }
                         }
                     }
@@ -637,7 +687,8 @@ struct GradePlan:View {
         HStack{Text(title);Spacer();TextField("Enter",text:bind).keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width:95)}
     }
     var body:some View {
-        let snap=store.catalog.guide.grades[String(item.id)]
+        let snap=store.grade(item.id)
+        let ref=store.catalog.guide.references?[String(item.id)]
         Form {
             Section{
                 HStack{Art(item:item).frame(width:68,height:96);VStack(alignment:.leading){Text(item.name).bold();Text(item.caption).font(.caption);Text(usd(raw)+" raw")}}
@@ -653,7 +704,16 @@ struct GradePlan:View {
                     }
                     Text("\(snap.gems) gems / \(snap.total) graded · \(snap.rate)").font(.footnote)
                 }
-                else {Text("Enter recent comparable sales and a gem estimate.").font(.footnote)}
+                else {
+                    if let ref {ReferenceCredit(ref:ref)}
+                    BenchmarkNote(item:item)
+                    GradeLookup(item:item){row in
+                        nine=String(row.nine);ten=String(row.ten)
+                        let rate=Double(row.gems)*100/Double(row.total)
+                        gem=String(format:"%.2f",rate)
+                        if rate>85 {below=String(format:"%.2f",(100-rate)/2)}
+                    }
+                }
             }
             Section("Your assumptions"){
                 field("Raw ($)",$rawInput)
@@ -682,6 +742,7 @@ struct GradePlan:View {
         .onAppear{
             if rawInput.isEmpty {rawInput=dollars(raw)}
             if low.isEmpty {low=dollars(raw)}
+            if snap==nil,let ref,ten.isEmpty {ten=String(ref.ten)}
             if let snap,ten.isEmpty {
                 ten=String(snap.ten);nine=String(snap.nine)
                 let rate=Double(snap.gems)*100/Double(snap.total)
@@ -741,8 +802,18 @@ struct PriceComparison:View {
     let raw:[Sample]
     let price:Int?
     let grade:GuideData.Grade?
+    let item:Item
+    @EnvironmentObject private var store:Store
     @State private var mode=0
+    @State private var daily:[Sample]=[]
+    @State private var loading=false
+    private var ref:GuideData.Reference? {store.catalog.guide.references?[String(item.id)]}
     private var line:[Sample]{
+        if mode==11,let ref{
+            if !daily.isEmpty{return daily}
+            if let d=Catalog.dayFormatter().date(from:ref.date){return [Sample(date:d,cents:Int((ref.ten*100).rounded()))]}
+            return []
+        }
         guard mode != 0,let grade else{return raw}
         let f=Catalog.dayFormatter()
         let observations:[Sample]=(grade.history ?? []).compactMap{ row in
@@ -756,14 +827,98 @@ struct PriceComparison:View {
     }
     var body:some View{
         VStack(alignment:.leading,spacing:10){
-            if let grade {
+            if grade != nil || ref != nil {
                 Picker("Price series",selection:$mode){
-                    Text("Raw").tag(0);Text("PSA 9").tag(9);Text("PSA 10").tag(10)
+                    Text("Raw").tag(0)
+                    if grade != nil {Text("PSA 9").tag(9);Text("PSA 10").tag(10)}
+                    if ref != nil {Text(grade==nil ? "PSA 10" : "10 daily").tag(11)}
                 }.pickerStyle(.segmented)
+            }
+            if let ref,grade==nil || mode==11 {
+                ReferenceCredit(ref:ref)
+                if mode==11 {
+                    if loading {ProgressView("Loading daily history")}
+                    else if daily.isEmpty {Text("Only the dated reference is available.").font(.caption)}
+                }
+            } else if let grade {
                 GradeBars(raw:price,nine:Int((grade.nine*100).rounded()),ten:Int((grade.ten*100).rounded()),rate:Double(grade.gems)/Double(grade.total))
                 Link("Prices by PokeInvest · "+grade.date,destination:URL(string:"https://www.pokeinvest.io")!).font(.caption)
-            }else{Text("No verified PSA pair for this card yet.").font(.caption).foregroundStyle(.secondary)}
+            }
+            if grade==nil {BenchmarkNote(item:item);GradeLookup(item:item)}
             HistoryChart(data:line).id(mode)
+        }.task(id:mode){
+            guard mode==11,let ref,daily.isEmpty else{return}
+            loading=true
+            defer{loading=false}
+            if let points=try? await ref.history(),!Task.isCancelled {daily=points}
         }
+    }
+}
+
+struct ReferenceRow:View {
+    let item:Item
+    let ref:GuideData.Reference?
+    var body:some View {
+        HStack{
+            Art(item:item).frame(width:46,height:64)
+            VStack(alignment:.leading,spacing:3){
+                Text(item.name).bold()
+                Text(item.caption).font(.caption)
+                if let ref{
+                    Text("PSA 10 · "+usd(Int((ref.ten*100).rounded()))).font(.caption.bold())
+                    Text("CARDZ Market Cap · "+ref.date).font(.caption2)
+                }else{Text("Check grading data").font(.caption)}
+            }
+        }
+    }
+}
+struct ReferenceCredit:View {
+    let ref:GuideData.Reference
+    var body:some View{
+        VStack(alignment:.leading,spacing:4){
+            Text("PSA 10 reference · "+usd(Int((ref.ten*100).rounded()))+" · "+ref.date).bold()
+            Text(String(ref.count)+" PSA 10s · "+ref.popDate)
+            Link("CARDZ Market Cap · matched by Comps",destination:ref.source)
+            Link("CC BY 4.0",destination:URL(string:"https://creativecommons.org/licenses/by/4.0/")!)
+        }.font(.caption)
+    }
+}
+struct BenchmarkNote:View {
+    let item:Item
+    @EnvironmentObject private var store:Store
+    var body:some View{
+        if item.type == .en,let b=store.catalog.guide.setRates?[item.setID] {
+            VStack(alignment:.leading,spacing:3){
+                Text("Set benchmark · "+b.rate+" PSA 10").bold()
+                Text("Across "+String(b.tracked)+" cards in this set. The individual gem rate is unknown.")
+                Link("Pokémon Intel (pokemonintel.ai) · matched sets · "+b.date,destination:URL(string:"https://pokemonintel.ai/data/")!)
+                Link("CC BY 4.0",destination:URL(string:"https://creativecommons.org/licenses/by/4.0/")!)
+            }.font(.caption)
+        }
+    }
+}
+struct GradeLookup:View {
+    let item:Item
+    var apply:((GuideData.Grade)->Void)?=nil
+    @EnvironmentObject private var store:Store
+    @State private var busy=false
+    @State private var message=""
+    var body:some View{
+        if let member=store.member{
+            Button {
+                busy=true;message=""
+                Task {
+                    defer {busy=false}
+                    do{
+                        let data=try await MemberAPI.post("/functions/v1/grade-check",body:["id":item.id],token:member.access_token)
+                        let row=try JSONDecoder().decode(GuideData.Grade.self,from:data)
+                        guard row.total>0,row.gems>=0,row.gems<=row.total,row.nine>0,row.ten>0 else{throw AccountError("Check unavailable.")}
+                        store.checkedGrades[String(item.id)]=row
+                        apply?(row)
+                    }catch{message=error.localizedDescription}
+                }
+            } label:{Label(busy ? "Checking sales…" : "Check PSA 9, 10 & gem rate",systemImage:"magnifyingglass")}.disabled(busy)
+            if !message.isEmpty{Text(message).font(.caption)}
+        }else{Text("Sign in for a live PSA lookup, or enter your own estimates.").font(.caption)}
     }
 }

@@ -99,6 +99,10 @@ struct Backup: FileDocument {
 
 @MainActor final class Store: ObservableObject {
     @Published var catalog = Catalog()
+    @Published var checkedGrades:[String:GuideData.Grade]=[:]
+    func grade(_ id:Int)->GuideData.Grade? {
+        checkedGrades[String(id)] ?? catalog.guide.grades[String(id)]
+    }
     @Published var book = Book()
     @Published var working = false
     @Published var failure: String?
@@ -162,7 +166,7 @@ struct Backup: FileDocument {
                 precondition(!nearby.stores.isEmpty && nearby.stores.allSatisfy{$0.distance<=25 && $0.id != 4483})
                 test.append("Near me switched away from 76134")
                 verifyPlanner(catalog,book:book)
-                test.append("Collector lab, pack exclusions, expanded slots, portfolio totals, 2-for-1 offer, weekly PSA history, duplicate keys and Mass Entry passed")
+                test.append("CARDZ reference matching, set benchmarks, Collector lab, pack exclusions, expanded slots, portfolio totals, 2-for-1 offer, weekly PSA history, duplicate keys and Mass Entry passed")
                 try StockAlerts.verifyAlerts()
                 test.append("Restock filters passed")
                 test.append(contentsOf:recognized)

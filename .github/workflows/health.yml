@@ -33,7 +33,9 @@ jobs:
           assert.equal(count,status.products)
           const read=async name=>(await get('feed/'+name+'.json?release='+status.release)).json()
           const guide=await read('guide')
-          assert(Object.keys(guide.grades).length>=167,'Lost grading coverage')
+          assert(Object.keys(guide.grades).length>=350,'Lost grading coverage')
+          assert(Object.keys(guide.references||{}).length>2000 && Date.now()-Date.parse(guide.referenceDate)<72*3600000,'Missing CARDZ updates')
+          assert(Object.keys(guide.setRates||{}).length>100 && Date.now()-Date.parse(guide.rateDate)<72*3600000,'Missing set benchmarks')
           assert(Date.now()-Date.parse(guide.sync?.lastSuccess)<72*3600000,'No recent PSA updates')
           for(let shard=0;shard<16;shard++){
             const values=await read('values-'+shard)

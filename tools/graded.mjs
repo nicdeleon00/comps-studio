@@ -34,6 +34,11 @@ export function queue(catalog,guide,day,limit){
       cards.push({id,rank,age,prior,lang,q:prior?.pi||[title,no,lang==='ja'?'Japanese':'',set].filter(Boolean).join(' ')})
     }
   }
+  // Prioritize cards with verified PSA 10 activity for the missing PSA 9 and population.
+  for(const card of cards){
+    const ref=guide.references?.[card.id]
+    if(ref&&!card.prior)card.rank+=4+Math.log10(1+ref.count)
+  }
   const sorted=cards.sort((a,b)=>b.rank-a.rank||a.id-b.id)
   const fresh=sorted.filter(c=>!isFinite(c.age)&&!c.prior)
   const due=sorted.filter(c=>c.prior&&c.age>=7).sort((a,b)=>b.age-a.age)
@@ -74,7 +79,7 @@ export async function fillHistory(guide,limit,day){
 async function run(){
   const seed=process.argv.includes('--seed')
   const dir=seed?'public/feed/':'dist/feed/'
-  const guide=await read('public/feed/guide.json')
+  const guide=await read(seed&&process.argv.includes('--expand')?'.work/expanded.json':'public/feed/guide.json')
   const day=new Date().toISOString().slice(0,10)
   if(!seed){
     const res=await fetch(root+'guide.json?refresh='+Date.now(),{redirect:'error',signal:AbortSignal.timeout(20000)})
@@ -91,6 +96,13 @@ async function run(){
         guide.grades[key]=row
       }
     }
+    for(const key of ['references','setRates']){
+      guide[key]={...guide[key]}
+      for(const [id,row] of Object.entries(previous[key]||{})){
+        if(!guide[key][id]||row.date>=guide[key][id].date)guide[key][id]=row
+      }
+    }
+    for(const key of ['referenceDate','rateDate'])if(previous[key]>=(guide[key]||''))guide[key]=previous[key]
     guide.checked={...guide.checked,...previous.checked}
     if(previous.sync?.day>=(guide.sync?.day||''))guide.sync=previous.sync
   }
@@ -101,7 +113,7 @@ async function run(){
     return
   }
   guide.checked??={}
-  const pool=queue([[await read(dir+'index.json'),'en'],[await read(dir+'index-ja.json'),'ja']],guide,day,seed?275:220)
+  const pool=queue([[await read(dir+'index.json'),'en'],[await read(dir+'index-ja.json'),'ja']],guide,day,220)
   let calls=0,accepted=0,errors=0,missed=0
   for(const card of pool){
     calls++
@@ -135,7 +147,7 @@ async function run(){
     }
     await wait(550)
   }
-  const weekly=!seed&&accepted?await fillHistory(guide,65,day):null
+  const weekly=accepted?await fillHistory(guide,seed?20:65,day):null
   guide.sync={day,calls,accepted,missed,errors,weekly,lastSuccess:accepted?day:guide.sync?.lastSuccess||null}
   await writeFile(output,JSON.stringify(guide,null,seed?2:0))
   console.log(guide.sync,'Coverage',Object.keys(guide.grades).length)

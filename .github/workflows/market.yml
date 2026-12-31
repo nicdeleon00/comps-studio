@@ -5,7 +5,7 @@ on:
     - cron: '17 19 * * *'
   push:
     branches: [main]
-    paths: ['web/**', 'public/**', 'tools/provider.mjs', 'tools/publish.mjs', 'tools/pages.mjs', 'tools/graded.mjs', 'index.html', 'package*.json', '.github/workflows/market.yml']
+    paths: ['web/**', 'public/**', 'tools/provider.mjs', 'tools/publish.mjs', 'tools/pages.mjs', 'tools/graded.mjs', 'tools/reference.mjs', 'index.html', 'package*.json', '.github/workflows/market.yml']
 
 permissions:
   contents: read
@@ -41,6 +41,7 @@ jobs:
         run: node --max-old-space-size=4800 tools/publish.mjs
       - name: Maintain PSA medians and population coverage
         run: node tools/graded.mjs
+      - run: node tools/reference.mjs
       - run: node tools/slots.mjs dist/feed/
       - run: node tools/values.mjs
       - run: node tests/valuations.mjs
