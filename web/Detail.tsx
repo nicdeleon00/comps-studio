@@ -141,7 +141,7 @@ export function Detail({ p, initial }: { p: Product; initial?: string }) {
             set={period}
           />
         </div>
-        {mode === 'loading' && !points.length ? <div className="skeleton" /> : p.type==='sealed'?<Chart data={points}/>:<Comparison key={v} id={p.id} raw={variant[1]} days={days} data={points}/>}
+        {mode === 'loading' && !points.length ? <div className="skeleton" /> : p.type==='sealed'?<Chart data={points}/>:<Comparison key={p.id+v} id={p.id} raw={variant[1]} days={days} data={points}/>}
         {mode === 'offline' && <small>History offline. Showing available cached data.</small>}
         {switchDay && points[0]?.[0] < switchDay && (
           <small>Earlier prices use a different source before {switchDay}.</small>

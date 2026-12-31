@@ -227,3 +227,10 @@ export function useCloud() {
   return { value, busy, error, login, logout, queue, run, resolve }
 }
 export type Cloud = ReturnType<typeof useCloud>
+
+export async function lookupGrade(id:number){
+  const account=restore()
+  if(!account)throw Error('Sign in for a live grade check.')
+  return await post('/functions/v1/grade-check',{id},account.session.access_token)
+}
+export const canCheckGrade=()=>!!sessionStorage.getItem(cacheKey)

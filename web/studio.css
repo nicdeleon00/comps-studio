@@ -12,7 +12,7 @@
 .historyPanel{margin:20px 0}
 .historyPanel summary{font:600 21px var(--type);cursor:pointer}
 .historyControls,.dealBar{justify-content:space-between;flex-wrap:wrap;margin:16px 0}
-.historyControls select{max-width:100%;min-width:0;width:min(460px,100%)}
+
 .comparison,.exchangeGrid{display:grid;gap:10px;grid-template-columns:repeat(3,minmax(0,1fr));margin:16px 0 8px}
 .comparison button,.peers button,.stockChoices button{padding:11px 12px;background:var(--paper);border-radius:10px;border:1px solid var(--line);text-align:left;color:var(--ink);transition:background .2s,border-color .2s}
 .comparison strong{display:block;font-size:clamp(14px,1.55vw,22px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
@@ -81,7 +81,7 @@
 .stockChoices{flex-wrap:nowrap;overflow-x:auto;scroll-snap-type:x proximity}
 .stockChoices button{flex:none;scroll-snap-align:start;max-width:200px}
 .desk .sectionHead{flex-wrap:wrap}
-.historyControls select{width:100%}
+
 }
 
 .tradeSelection{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;margin:8px 0;width:100%;text-align:left;border-bottom:1px solid var(--orange)}
@@ -115,3 +115,27 @@
 .chart .axis:first-child b{font-size:18px}
 .chart .axis:first-child small{font-size:11px;letter-spacing:.02em}
 .bars button:focus-visible,.chart svg:focus-visible,.stockLine:focus-visible{outline:2px solid var(--orange);outline-offset:3px}
+
+.holdingPicker{position:relative;min-width:0;flex:1 1 340px;max-width:580px}
+.chartCopy,.holdingInput{display:flex;gap:12px;align-items:center;text-align:left;width:100%;padding:8px 12px;color:var(--ink);border:1px solid var(--line);background:var(--paper);border-radius:10px;min-height:65px}
+.chartCopy span:not(.missing){display:grid;flex:1;min-width:0;gap:4px}
+.chartCopy :is(strong,small){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chartCopy .photo,.chartCopy .missing{width:34px;height:48px;object-fit:contain;border-radius:3px;flex:none}
+.chartCopy small,.holdingMatches>small{font-size:12px;line-height:1.4;color:var(--sub)}
+.chartCopy svg,.holdingInput>svg{color:var(--orange);flex:none}
+.holdingInput{border-color:var(--orange);gap:9px}
+.holdingInput input{flex:1;min-width:0;outline:0;background:none;padding:0;border:0;box-shadow:none;font-size:16px}
+.holdingInput button{display:grid;place-items:center;width:34px;height:38px;flex:none}
+.holdingMatches{position:absolute;top:calc(100% + 6px);left:0;width:100%;z-index:8;border:1px solid var(--line);padding:5px;background:var(--panel);box-shadow:0 12px 36px #0003;border-radius:12px}
+.holdingMatches>small{display:block;padding:7px 10px}
+.holdingMatches [role=listbox]{max-height:min(308px,37dvh);overflow:auto;overscroll-behavior:contain}
+.holdingMatches .chartCopy{border:0;background:transparent}
+.chartCopy:is(:hover,[aria-selected=true]){background:color-mix(in srgb,var(--orange) 10%,var(--paper));border-color:var(--orange)}
+@media(max-width:610px){.holdingPicker{max-width:none;flex-basis:100%}.chartCopy small{font-size:11px}}
+
+.gradeCredit,.liveCheck small{display:block;line-height:1.55;color:var(--sub);font-size:12px;margin:9px 0;overflow-wrap:anywhere}
+.gradeCredit b{color:var(--ink)}
+.gradeCredit a{color:var(--orange);text-decoration:underline;text-underline-offset:2px}
+.liveCheck .link,.dailyToggle{min-height:38px;font-size:13px;text-align:left}
+
+.ownedLine{content-visibility:auto;contain-intrinsic-size:auto 146px}

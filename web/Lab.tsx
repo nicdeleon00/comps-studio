@@ -1,5 +1,5 @@
 import {useEntry} from './routes.ts'
-import {usePrices} from './HoldingHistory.tsx'
+import {useGradeFeed,ReferenceCredit,Benchmark,CheckGrade} from './HoldingHistory.tsx'
 import { useMemo, useState } from 'react'
 import { ArrowUpRight, ChevronRight, Scale } from 'lucide-react'
 import { findProducts, money, quote, cents, inputMoney } from './model.ts'
@@ -137,8 +137,10 @@ function Credit(){
 }
 function Grade({card,printing,snap}:{card:Product;printing?:string;snap?:Row}){
   const {open}=useApp()
+  const {references,setRates}=useGradeFeed()
+  const ref=references[card.id]
   const raw=cents(card.variants.find(x=>encodeURIComponent(x[0])===printing)?.[1])??quote(card)
-  const [inputs,set]=useState([raw?String(raw/100):'',String(snap?.nine??''),String(snap?.ten??''),snap?(100*snap.gems/snap.total).toFixed(2):'', snap&&snap.gems/snap.total>.85?((100-100*snap.gems/snap.total)/2).toFixed(2):'15',raw?String(raw/100):'','30','13'])
+  const [inputs,set]=useState([raw?String(raw/100):'',String(snap?.nine??''),String(snap?.ten??ref?.ten??''),snap?(100*snap.gems/snap.total).toFixed(2):'', snap&&snap.gems/snap.total>.85?((100-100*snap.gems/snap.total)/2).toFixed(2):'15',raw?String(raw/100):'','30','13'])
   const [a,b,c,g,r,l,k,f]=inputs.map(s=>inputMoney(s)??NaN)
   const verdict=grading(a,b,c,g/100,l,r/100,k,f/100)
   return <div className="gradeSplit">
@@ -146,7 +148,12 @@ function Grade({card,printing,snap}:{card:Product;printing?:string;snap?:Row}){
       <button className="gradeArt" onClick={()=>open(card)}><Photo p={card} big/></button>
       <small>{card.set} · {card.number}</small><h2>{card.name}</h2>
       {snap&&<div className="gemStat"><span style={{background:'conic-gradient(var(--orange) '+pct(snap.gems/snap.total)+',var(--line) 0)'}}/><div><strong>{pct(snap.gems/snap.total)}</strong><small>PSA gem rate</small></div></div>}
-      {snap?<p><a target="_blank" rel="noreferrer" href={snap.url}>{snap.provider?'Sales detail':'Last Sold'} ↗ · {snap.date}</a><br/>{snap.gems.toLocaleString()} PSA 10s / {snap.total.toLocaleString()} graded. {snap.provider?<><br/><Credit/><br/>Population {snap.popDate}<br/>Latest PSA 9 sale {snap.nineDate} · {snap.nineSales} sales<br/>Latest PSA 10 sale {snap.tenDate} · {snap.tenSales} sales</>:'Historical snapshot. Verify before submitting.'}</p>:<p>Enter recent PSA sales for this exact printing and your gem estimate.</p>}
+      {snap?<p><a target="_blank" rel="noreferrer" href={snap.url}>{snap.provider?'Sales detail':'Last Sold'} ↗ · {snap.date}</a><br/>{snap.gems.toLocaleString()} PSA 10s / {snap.total.toLocaleString()} graded. {snap.provider?<><br/><Credit/><br/>Population {snap.popDate}<br/>Latest PSA 9 sale {snap.nineDate} · {snap.nineSales} sales<br/>Latest PSA 10 sale {snap.tenDate} · {snap.tenSales} sales</>:'Historical snapshot. Verify before submitting.'}</p>:<>
+        {ref&&<ReferenceCredit row={ref}/>}
+        {card.type==='en'&&<Benchmark row={setRates[card.setID]}/>}
+        <CheckGrade id={card.id}/>
+        <p>Enter missing prices and your own gem estimate. Set averages stay out of this calculation.</p>
+      </>}
     </div>
     <div>
       {verdict?<div className="labPanel" aria-live="polite">
@@ -163,22 +170,22 @@ function Grade({card,printing,snap}:{card:Product;printing?:string;snap?:Row}){
 }
 function Grades({id,printing}:{id:string;printing?:string}){
   const {products,all,go,book,info}=useApp()
-  const grades=usePrices()
+  const {grades,references}=useGradeFeed()
   const [limit,more]=useEntry('limit',35)
   const card=products.get(+id)
   const [q,search]=useEntry('query','')
   const owned=new Set(book.lots.map(l=>l.product))
-  const picks=Object.keys(grades).map(k=>products.get(+k)!).filter(Boolean).sort((a,b)=>Number(owned.has(b.id))-Number(owned.has(a.id))||(quote(b)??0)-(quote(a)??0))
+  const picks=useMemo(()=>[...new Set([...Object.keys(grades),...Object.keys(references)])].map(k=>products.get(+k)!).filter(Boolean).sort((a,b)=>Number(owned.has(b.id))-Number(owned.has(a.id))||Number(!!grades[b.id])-Number(!!grades[a.id])||(quote(b)??0)-(quote(a)??0)),[grades,references,products,book.lots])
   const found=q?[...new Set([...findProducts(picks,q,'all',16),...findProducts(all,q,'all',40)])].filter(p=>p.type!=='sealed').slice(0,22):picks.slice(0,limit)
   return <>
     <input className="labSearch" type="search" aria-label="Find a card" placeholder="Find a card by name, number or set…" value={q} onChange={e=>search(e.target.value)}/>
     {card&&!q?<><button className="link" onClick={()=>go('lab/grade')}>← All graded snapshots</button><Grade key={id+grades[id]?.date} card={card} printing={printing} snap={grades[id]}/></>:<>
-      <p className="labHint"><Credit/> · {picks.length.toLocaleString()} matched cards. Your cards appear first. Daily rotation, with dates per card. Search any other card to use your own comps.</p>
+      <p className="labHint"><b>{picks.length.toLocaleString()} cards with graded prices</b> · {Object.keys(grades).length.toLocaleString()} with both grades and gem rates. Owned cards first. Search any card for a live check.<br/><Credit/> · <a href="https://price.cardz.game/data" target="_blank" rel="noreferrer">CARDZ Market Cap</a> · Matched by Comps · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a></p>
       {!found.length&&<p>No cards found.</p>}
       {found.map(p=>{
-        const g=grades[p.id]
+        const g=grades[p.id],ref=references[p.id]
         return <button className="labRow gradeRow" key={p.id} onClick={()=>go('lab/grade/'+p.id)}>
-          <Photo p={p}/><div><strong>{p.name}</strong><small>{p.set} · {p.number}</small>{g&&<small>{g.provider??'Last Sold'} · {g.date}</small>}</div><Metric name="Raw"  value={money(quote(p))}/><Metric name="PSA 9" value={money(cents(g?.nine))}/><Metric name="PSA 10" value={money(cents(g?.ten))}/><Metric name="Gem" value={g?pct(g.gems/g.total):'Enter'}/>
+          <Photo p={p}/><div><strong>{p.name}</strong><small>{p.set} · {p.number}</small>{g?<small>{g.provider??'Last Sold'} · {g.date}</small>:ref?<small>CARDZ · PSA 10 reference · {ref.date}</small>:null}</div><Metric name="Raw"  value={money(quote(p))}/><Metric name="PSA 9" value={money(cents(g?.nine))}/><Metric name="PSA 10" value={money(cents(g?.ten??ref?.ten))}/><Metric name="Gem" value={g?pct(g.gems/g.total):'—'}/>
         </button>
       })}
       {!q&&found.length<picks.length&&<button className="secondary" onClick={()=>more(limit+50)}>Show more cards</button>}

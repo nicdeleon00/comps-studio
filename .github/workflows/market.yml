@@ -37,6 +37,7 @@ jobs:
           node tests/browser.mjs
           node tests/social.mjs
           node tests/lab.mjs
+          node tests/chart-picker.mjs
       - name: Refresh market and validate against the previous GitHub release
         run: node --max-old-space-size=4800 tools/publish.mjs
       - name: Maintain PSA medians and population coverage

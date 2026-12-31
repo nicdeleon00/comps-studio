@@ -43,3 +43,27 @@ test('Backfill coverage has only sorted distinct weekly pairs and a current obse
    assert(g.history.every(([d,a,b],i)=>a>0&&b>0&&(i===0||g.history[i-1][0]<d)))
  }
 })
+
+import {mapSets,matchCard,references,setRates} from '../tools/reference.mjs'
+import guide from '../public/feed/guide.json' with {type:'json'}
+test('CARDZ requires matching language, unique variant, set and number and preserves dates',()=>{
+ const row=[23,'Eevee (Full Art)','12','017','100','Rare',[['holofoil',10]]]
+ const en={sets:{12:['Example Set','EXM'],13:['Another','OTH']},cards:[row]}
+ const ref={id:'c3456789ab',franchise:'pokemon',cardLanguage:'en',setName:{en:'Example Set'},printingIdentity:{setCode:'EXM'},collectorNumber:'17/100',image:{alt:'Eevee'},pricePsa10:{value:50,status:'ready',asOf:day},populationPsa10:{value:2,status:'ready',asOf:day}}
+ const tables={en:mapSets(en),ja:mapSets({sets:{},cards:[]})}
+ assert.equal(matchCard(ref,tables),23)
+ for(const bad of [{cardLanguage:'ja'},{printingIdentity:{setCode:'OTH'}},{collectorNumber:'17/101'},{variantLabel:'Master Ball'},{officialName:'Eevee Reverse Holo'},{image:{alt:'Flareon'}}])assert.equal(matchCard({...ref,...bad},tables),undefined)
+ assert.deepEqual(references([ref,{...ref,id:'c987654321'}],tables),{})
+ assert.deepEqual(references([ref],tables)[23],{id:ref.id,ten:50,date:day,count:2,popDate:day})
+ assert.equal(matchCard(ref,{en:mapSets({...en,cards:[row,row]})}),undefined)
+ assert.deepEqual(setRates('header\nExample Set,2023,22,500,50,10',tables.en,day)[12],{total:500,gems:50,tracked:22,date:day})
+ assert.deepEqual(setRates('header\nExample Set,2023,22,500,50,50',tables.en,day),{})
+})
+test('The offline guide keeps graded prices, full pairs and set benchmarks separate',()=>{
+ assert(Object.keys(guide.references).length>=2600)
+ assert(Object.keys(guide.setRates).length>=130)
+ assert(Object.keys(guide.grades).length>=420)
+ assert(Object.values(guide.grades).filter(x=>x.history?.length>1).length>=100)
+ assert(Object.values(guide.references).every(r=>r.ten>0&&r.count>0&&!r.nine&&!r.total))
+ assert.equal(guide.references[517045].id,'c40cf02c7783852e4')
+})
